@@ -13,3 +13,7 @@ build/
 
 # Log Files
 *.log
+
+# Uploads (backend)
+backend/src/uploads/*
+!backend/src/uploads/.gitkeep
