@@ -7,6 +7,7 @@ import kontenRoutes from './konten.js'
 import tvRoutes from './tv.js'
 import playbackRoutes from './playback.js'
 import playerRoutes from './player.js'
+import riwayatRoutes from './riwayat.js'
 
 const router = Router()
 
@@ -18,5 +19,6 @@ router.use(kontenRoutes)
 router.use(tvRoutes)
 router.use(playbackRoutes)
 router.use(playerRoutes)
+router.use(riwayatRoutes)
 
 export default router
