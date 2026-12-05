@@ -46,7 +46,7 @@ export default function EditAkunModal({ currentAdmin, onClose, onSave }) {
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
 
@@ -61,14 +61,16 @@ export default function EditAkunModal({ currentAdmin, onClose, onSave }) {
     }
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      onSave({
+    try {
+      await onSave({
         name: name.trim(),
         email: email.trim(),
         avatar: avatar,
       });
+    } catch (err) {
+      setError(err.message || "Gagal memperbarui akun.");
       setIsSubmitting(false);
-    }, 300);
+    }
   };
 
   return (

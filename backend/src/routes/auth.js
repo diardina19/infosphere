@@ -15,17 +15,13 @@ router.post('/auth/login', async (req, res) => {
     }
 
     const [rows] = await pool.query(
-      'SELECT id_admin, nama_admin, email, password, status_admin FROM admin WHERE email = ?',
+      'SELECT id_admin, nama_admin, email, password FROM admin WHERE email = ?',
       [email]
     )
     const admin = rows[0]
 
     if (!admin || !(await bcrypt.compare(password, admin.password))) {
       return res.status(401).json({ pesan: 'Email atau password salah.' })
-    }
-
-    if (admin.status_admin !== 'aktif') {
-      return res.status(403).json({ pesan: 'Akun tidak aktif.' })
     }
 
     const token = jwt.sign(
@@ -46,8 +42,20 @@ router.post('/auth/login', async (req, res) => {
   }
 })
 
-router.get('/auth/me', verifyToken, (req, res) => {
-  res.json({ data: req.admin })
+router.get('/auth/me', verifyToken, async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      'SELECT id_admin, nama_admin, email, created_at, updated_at FROM admin WHERE id_admin = ?',
+      [req.admin.id_admin]
+    )
+    if (rows.length === 0) {
+      return res.status(404).json({ pesan: 'Akun admin tidak ditemukan.' })
+    }
+    res.json({ data: rows[0] })
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ pesan: 'Terjadi kesalahan pada server.' })
+  }
 })
 
 export default router

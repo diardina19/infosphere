@@ -21,8 +21,8 @@ export default function UbahPasswordModal({ onClose, onSave }) {
 
     if (!passwordBaru) {
       newErrors.passwordBaru = "Password baru wajib diisi.";
-    } else if (passwordBaru.length < 8) {
-      newErrors.passwordBaru = "Password baru minimal 8 karakter.";
+    } else if (passwordBaru.length < 6) {
+      newErrors.passwordBaru = "Password baru minimal 6 karakter.";
     } else if (passwordBaru === passwordLama) {
       newErrors.passwordBaru = "Password baru tidak boleh sama dengan password lama.";
     }
@@ -37,21 +37,19 @@ export default function UbahPasswordModal({ onClose, onSave }) {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
-  e.preventDefault();
-  if (!validate()) return;
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!validate()) return;
 
-  // Penanda kalau modal ini belum tersambung ke fungsi penyimpan
-  if (typeof onSave !== "function") {
-    setErrors({ passwordBaru: "Fungsi penyimpanan password belum tersambung." });
-    return;
-  }
+    // Penanda kalau modal ini belum tersambung ke fungsi penyimpan
+    if (typeof onSave !== "function") {
+      setErrors({ passwordBaru: "Fungsi penyimpanan password belum tersambung." });
+      return;
+    }
 
-  setIsSubmitting(true);
-  setTimeout(() => {
+    setIsSubmitting(true);
     try {
-      onSave(passwordLama, passwordBaru);
-      onClose(); // tutup modal setelah berhasil
+      await onSave(passwordLama, passwordBaru);
     } catch (err) {
       // Error dari service (misalnya password lama salah)
       if (err.message.toLowerCase().includes("lama")) {
@@ -61,8 +59,7 @@ export default function UbahPasswordModal({ onClose, onSave }) {
       }
       setIsSubmitting(false);
     }
-  }, 300);
-};
+  };
 
   return (
     <Modal title="Ubah Password" onClose={onClose}>

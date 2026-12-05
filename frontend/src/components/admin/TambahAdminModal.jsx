@@ -37,32 +37,29 @@ export default function TambahAdminModal({ onClose, onAdd }) {
 
     if (!password) {
       newErrors.password = "Password awal wajib diisi.";
-    } else if (password.length < 8) {
-      newErrors.password = "Password minimal 8 karakter.";
+    } else if (password.length < 6) {
+      newErrors.password = "Password minimal 6 karakter.";
     }
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validate()) return;
 
     setIsSubmitting(true);
-    setTimeout(() => {
-      try {
-        onAdd({
-          name: name.trim(),
-          email: email.trim(),
-          password,
-        });
-      } catch (err) {
-        // Tampilkan pesan error dari service (contoh: email sudah dipakai)
-        setErrors({ form: err.message });
-        setIsSubmitting(false);
-      }
-    }, 300);
+    try {
+      await onAdd({
+        name: name.trim(),
+        email: email.trim(),
+        password,
+      });
+    } catch (err) {
+      setErrors({ form: err.message });
+      setIsSubmitting(false);
+    }
   };
 
   const handleAutoGenerate = () => {

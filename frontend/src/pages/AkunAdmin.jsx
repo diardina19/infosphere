@@ -9,22 +9,17 @@ import {
   Info,
   X,
   Users,
-  ShieldOff,
-  ShieldCheck,
-  AlertTriangle,
 } from "lucide-react";
 import AkunSayaCard from "../components/admin/AkunSayaCard";
 import EditAkunModal from "../components/admin/EditAkunModal";
 import TambahAdminModal from "../components/admin/TambahAdminModal";
-import NonaktifkanAdminModal from "../components/admin/NonaktifkanAdminModal";
 import UbahPasswordModal from "../components/admin/UbahPasswordModal";
 import {
   getCurrentAdmin,
+  fetchCurrentAdmin,
   updateCurrentAdmin,
   getAdminList,
   tambahAdmin,
-  nonaktifkanAdmin,
-  aktifkanAdmin,
   changePassword,
 } from "../services/adminService";
 
@@ -39,16 +34,25 @@ export default function AkunAdmin() {
   // Modal states
   const [showEditMe, setShowEditMe] = useState(false);
   const [showTambah, setShowTambah] = useState(false);
-  const [deactivateTarget, setDeactivateTarget] = useState(null);
   const [showUbahPassword, setShowUbahPassword] = useState(false);
 
   // Toast / feedback message
   const [toast, setToast] = useState(null);
 
-  // Load data awal
+  const loadData = async () => {
+    try {
+      const [me, list] = await Promise.all([fetchCurrentAdmin(), getAdminList()]);
+      setCurrentAdmin(me);
+      setAdminList(list);
+    } catch (err) {
+      console.error(err);
+      showToast(err.message || "Gagal memuat data admin.", "error");
+    }
+  };
+
+  // Load data awal dari API backend
   useEffect(() => {
-    setCurrentAdmin(getCurrentAdmin());
-    setAdminList(getAdminList());
+    loadData();
 
     const handleProfileUpdate = (e) => {
       if (e.detail) {
@@ -69,24 +73,26 @@ export default function AkunAdmin() {
     }, 4000);
   };
 
-  // Handler Edit Akun Sendiri (Nama, Email, dan Password)
-  const handleSaveProfile = (updatedData) => {
+  // Handler Edit Akun Sendiri (Nama, Email, dan Foto Profil)
+  const handleSaveProfile = async (updatedData) => {
     try {
-      const updated = updateCurrentAdmin(updatedData);
+      const updated = await updateCurrentAdmin(updatedData);
       setCurrentAdmin(updated);
+      setAdminList(await getAdminList());
       setShowEditMe(false);
       showToast("Data akun Anda berhasil diperbarui.");
     } catch (err) {
       console.error(err);
-      showToast("Gagal memperbarui akun.", "error");
+      showToast(err.message || "Gagal memperbarui akun.", "error");
+      throw err;
     }
   };
 
   // Handler Tambah Admin Baru
-  const handleTambahAdmin = (data) => {
+  const handleTambahAdmin = async (data) => {
     try {
-      const baru = tambahAdmin(data);
-      setAdminList(getAdminList());
+      const baru = await tambahAdmin(data);
+      setAdminList(await getAdminList());
       setShowTambah(false);
       showToast(`Akun admin "${baru.name}" berhasil ditambahkan.`);
     } catch (err) {
@@ -96,35 +102,10 @@ export default function AkunAdmin() {
     }
   };
 
-  // Handler Nonaktifkan Admin
-  const handleNonaktifkan = (id, password) => {
-    try {
-      const result = nonaktifkanAdmin(id, password);
-      setAdminList(getAdminList());
-      setDeactivateTarget(null);
-      showToast(`Akun admin "${result.name}" berhasil dinonaktifkan.`);
-    } catch (err) {
-      console.error(err);
-      throw err; // Re-throw agar modal menampilkan error
-    }
-  };
-
-  // Handler Aktifkan Admin
-  const handleAktifkan = (id) => {
-    try {
-      const result = aktifkanAdmin(id);
-      setAdminList(getAdminList());
-      showToast(`Akun admin "${result.name}" berhasil diaktifkan kembali.`);
-    } catch (err) {
-      console.error(err);
-      showToast(err.message || "Gagal mengaktifkan admin.", "error");
-    }
-  };
-
   // Handler Ubah Password
-  const handleUbahPassword = (passwordLama, passwordBaru) => {
+  const handleUbahPassword = async (passwordLama, passwordBaru) => {
     try {
-      const updated = changePassword(currentAdmin.id, passwordLama, passwordBaru);
+      const updated = await changePassword(passwordLama, passwordBaru);
       setCurrentAdmin(updated);
       setShowUbahPassword(false);
       showToast("Password berhasil diubah.");
@@ -153,9 +134,6 @@ export default function AkunAdmin() {
     (currentPage - 1) * PAGE_SIZE,
     currentPage * PAGE_SIZE
   );
-
-  // Hitung jumlah admin aktif (termasuk current admin)
-  const adminAktifCount = adminList.filter((a) => a.status === "Aktif").length + 1;
 
   return (
     <div className="space-y-6">
@@ -204,23 +182,6 @@ export default function AkunAdmin() {
           <span>Tambah Admin Baru</span>
         </button>
       </div>
-
-      {/* Banner Wajib Ganti Password */}
-      {currentAdmin.wajibGantiPassword && (
-        <div className="flex items-center gap-3 p-3.5 bg-amber-50 border border-amber-200 rounded-xl">
-          <AlertTriangle size={18} className="text-amber-600 shrink-0" />
-          <p className="text-body text-amber-800 flex-1">
-            Anda menggunakan password awal. Segera ganti password Anda untuk keamanan akun.
-          </p>
-          <button
-            type="button"
-            onClick={() => setShowUbahPassword(true)}
-            className="h-8 px-3.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-caption font-semibold shrink-0 transition cursor-pointer shadow-sm"
-          >
-            Ganti Sekarang
-          </button>
-        </div>
-      )}
 
       {/* Konten Utama 2 Kolom (Kiri: Akun Saya, Kanan: Daftar Admin) - Sama Tinggi */}
       <div className="flex flex-col lg:flex-row gap-6 items-stretch">
@@ -276,7 +237,6 @@ export default function AkunAdmin() {
                   <th className="px-6 py-3.5">Nama</th>
                   <th className="px-6 py-3.5">Email</th>
                   <th className="px-6 py-3.5">Status</th>
-                  <th className="px-6 py-3.5 text-center">Aksi</th>
                 </tr>
               </thead>
 
@@ -289,10 +249,7 @@ export default function AkunAdmin() {
                     .join("")
                     .toUpperCase();
 
-                  const isNonaktif = item.status === "Nonaktif";
-                  const isSelf = String(item.id) === String(currentAdmin.id);
-                  // Tidak boleh nonaktifkan jika tinggal 1 admin aktif
-                  const canDeactivate = !isSelf && adminAktifCount > 1 && !isNonaktif;
+                  const isSelf = currentAdmin && String(item.id) === String(currentAdmin.id);
 
                   return (
                     <tr
@@ -302,17 +259,17 @@ export default function AkunAdmin() {
                       {/* Kolom Nama */}
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          <span className={
-                            "w-10 h-10 rounded-full text-caption font-bold flex items-center justify-center shrink-0 border " +
-                            (isNonaktif
-                              ? "bg-gray-100 text-gray-400 border-gray-200"
-                              : "bg-tint text-primary border-primary/10")
-                          }>
+                          <span className="w-10 h-10 rounded-full text-caption font-bold flex items-center justify-center shrink-0 border bg-tint text-primary border-primary/10">
                             {initials}
                           </span>
                           <div className="min-w-0">
-                            <p className={"text-body font-semibold truncate " + (isNonaktif ? "text-muted" : "text-ink")}>
+                            <p className="text-body font-semibold truncate text-ink">
                               {item.name}
+                              {isSelf && (
+                                <span className="ml-2 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-tint text-primary border border-primary/15">
+                                  Anda
+                                </span>
+                              )}
                             </p>
                             <p className="text-caption text-muted truncate">
                               {item.subtitle || "Administrator"}
@@ -328,59 +285,10 @@ export default function AkunAdmin() {
 
                       {/* Kolom Status */}
                       <td className="px-6 py-4">
-                        {isNonaktif ? (
-                          <div>
-                            <span className="inline-flex items-center gap-1.5 text-caption font-medium px-2.5 py-1 rounded-full bg-red-50 text-red-700 border border-red-200">
-                              <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
-                              Nonaktif
-                            </span>
-                            {item.dinonaktifkanOleh && (
-                              <p className="text-[11px] text-muted mt-1 leading-snug">
-                                Dinonaktifkan oleh {item.dinonaktifkanOleh} pada {item.tanggalDinonaktifkan}
-                              </p>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 text-caption font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                            Aktif
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Kolom Aksi */}
-                      <td className="px-6 py-4 text-center">
-                        <div className="inline-flex items-center justify-center gap-1">
-                          {/* Tombol Nonaktifkan / Aktifkan */}
-                          {!isSelf && (
-                            <>
-                              {isNonaktif ? (
-                                <button
-                                  type="button"
-                                  onClick={() => handleAktifkan(item.id)}
-                                  title={`Aktifkan kembali ${item.name}`}
-                                  className="p-2 rounded-lg text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700 transition cursor-pointer"
-                                >
-                                  <ShieldCheck size={17} />
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => setDeactivateTarget(item)}
-                                  disabled={!canDeactivate}
-                                  title={
-                                    !canDeactivate
-                                      ? "Tidak dapat menonaktifkan. Minimal harus ada satu admin aktif."
-                                      : `Nonaktifkan ${item.name}`
-                                  }
-                                  className="p-2 rounded-lg text-danger hover:bg-danger/10 hover:text-red-700 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                                >
-                                  <ShieldOff size={17} />
-                                </button>
-                              )}
-                            </>
-                          )}
-                        </div>
+                        <span className="inline-flex items-center gap-1.5 text-caption font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                          Aktif
+                        </span>
                       </td>
                     </tr>
                   );
@@ -389,7 +297,7 @@ export default function AkunAdmin() {
                 {filteredAdmins.length === 0 && (
                   <tr>
                     <td
-                      colSpan={4}
+                      colSpan={3}
                       className="px-6 py-12 text-center text-muted text-body"
                     >
                       <Users size={32} className="mx-auto mb-2 text-muted/50" />
@@ -448,7 +356,7 @@ export default function AkunAdmin() {
             </div>
           </div>
         </div>
-      </div>x
+      </div>
 
       {/* Modal Edit Akun Saya (Nama, Email, dan Foto Profil) */}
       {showEditMe && (
@@ -464,15 +372,6 @@ export default function AkunAdmin() {
         <TambahAdminModal
           onClose={() => setShowTambah(false)}
           onAdd={handleTambahAdmin}
-        />
-      )}
-
-      {/* Modal Nonaktifkan Admin */}
-      {deactivateTarget && (
-        <NonaktifkanAdminModal
-          admin={deactivateTarget}
-          onClose={() => setDeactivateTarget(null)}
-          onConfirm={handleNonaktifkan}
         />
       )}
 
