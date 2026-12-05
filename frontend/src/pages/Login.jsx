@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
 import AuthBanner from "../components/AuthBanner";
+import { loginAdmin } from "../services/adminService";
 
 function Login() {
   const navigate = useNavigate();
@@ -11,7 +12,7 @@ function Login() {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
 
@@ -26,12 +27,14 @@ function Login() {
     }
 
     setIsLoading(true);
-
-    // Simulasi proses autentikasi (TODO: hubungkan dengan API backend di folder services/)
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      await loginAdmin({ email, password });
       navigate("/dashboard");
-    }, 500);
+    } catch (err) {
+      setError(err.message || "Gagal masuk ke sistem.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
