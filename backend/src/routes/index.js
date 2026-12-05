@@ -5,6 +5,8 @@ import adminRoutes from './admin.js'
 import playlistRoutes from './playlist.js'
 import kontenRoutes from './konten.js'
 import tvRoutes from './tv.js'
+import playbackRoutes from './playback.js'
+import playerRoutes from './player.js'
 
 const router = Router()
 
@@ -14,5 +16,7 @@ router.use(adminRoutes)
 router.use(playlistRoutes)
 router.use(kontenRoutes)
 router.use(tvRoutes)
+router.use(playbackRoutes)
+router.use(playerRoutes)
 
 export default router
