@@ -49,6 +49,7 @@ export async function ambilKonten(idPlaylist) {
 export async function susunPayload(sesi) {
   return {
     id_playback: sesi.id_playback,
+    id_playlist: sesi.id_playlist,
     nama_playlist: sesi.nama_playlist,
     waktu_mulai: new Date(sesi.waktu_mulai).toISOString(),
     waktu_server: Date.now(),
