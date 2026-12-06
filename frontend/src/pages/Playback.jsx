@@ -1,35 +1,63 @@
 import { useEffect, useState } from 'react'
 import { Play, Square, Film } from 'lucide-react'
 import ConfirmModal from '../components/ConfirmModal'
-import { getTv } from '../services/tvService'
-import { getPlaylist } from '../services/playlistService'
-import { getKonten } from '../services/kontenService'
-import { getPlayback, mulaiPlayback, hentikanPlayback } from '../services/playbackService'
-import { detikDariDurasi, formatDurasi } from '../utils/format'
+import {
+  getDaftarTv,
+  getDaftarPlaylist,
+  getPlayback,
+  mulaiPlayback,
+  hentikanPlayback,
+} from '../services/playbackService'
+import { formatDurasi } from '../utils/format'
 
 export default function Playback() {
   const [tvs, setTvs] = useState([])
   const [daftarPlaylist, setDaftarPlaylist] = useState([])
-  const [daftarKonten, setDaftarKonten] = useState([])
   const [aktif, setAktif] = useState(null)
   const [playlistId, setPlaylistId] = useState('')
   const [tvIds, setTvIds] = useState([])
   const [sekarang, setSekarang] = useState(Date.now())
   const [konfirmasiGanti, setKonfirmasiGanti] = useState(false)
+  const [pesanError, setPesanError] = useState('')
 
+  // Muat data awal
   useEffect(() => {
+    let batal = false
+
     async function muat() {
-      const [t, p, k, a] = await Promise.all([getTv(), getPlaylist(), getKonten(), getPlayback()])
-      setTvs(t)
-      setDaftarPlaylist(p)
-      setDaftarKonten(k)
-      setAktif(a)
-      if (a) {
-        setPlaylistId(String(a.playlistId))
-        setTvIds(a.tvIds)
+      try {
+        const [t, p, a] = await Promise.all([getDaftarTv(), getDaftarPlaylist(), getPlayback()])
+        if (batal) return
+        setTvs(t)
+        setDaftarPlaylist(p)
+        setAktif(a)
+        if (a) {
+          setPlaylistId(String(a.playlistId))
+          setTvIds(a.tvIds)
+        }
+      } catch (err) {
+        if (!batal) setPesanError(err.message)
       }
     }
+
     muat()
+    return () => {
+      batal = true
+    }
+  }, [])
+
+  // Segarkan status TV dan sesi tiap 5 detik
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      try {
+        const [t, a] = await Promise.all([getDaftarTv(), getPlayback()])
+        setTvs(t)
+        setAktif(a)
+      } catch {
+        // dicoba lagi pada putaran berikutnya
+      }
+    }, 5000)
+    return () => clearInterval(timer)
   }, [])
 
   // detak tiap 1 detik supaya progres ikut bergerak
@@ -38,23 +66,20 @@ export default function Playback() {
     return () => clearInterval(timer)
   }, [])
 
-  const kontenById = Object.fromEntries(daftarKonten.map((k) => [k.id, k]))
   const tvOnline = tvs.filter((t) => t.online)
 
   const playlistAktif = aktif ? daftarPlaylist.find((p) => p.id === aktif.playlistId) : null
   const playlistTerpilih = daftarPlaylist.find((p) => p.id === Number(playlistId))
   const playlistAntrean = playlistAktif || playlistTerpilih
-  const antrean = playlistAntrean
-    ? playlistAntrean.itemIds.map((id) => kontenById[id]).filter(Boolean)
-    : []
+  const antrean = playlistAntrean ? playlistAntrean.konten : []
 
   // hitung konten mana yang sedang diputar dari waktu mulai
-  const durasiItem = antrean.map((k) => detikDariDurasi(k.durasi))
+  const durasiItem = antrean.map((k) => k.detik)
   const totalDurasi = durasiItem.reduce((jumlah, d) => jumlah + d, 0)
   let indeks = 0
   let posisi = 0
   if (aktif && totalDurasi > 0) {
-    let sisa = Math.floor((sekarang - aktif.mulai) / 1000) % totalDurasi
+    let sisa = Math.max(0, Math.floor((sekarang - aktif.mulai) / 1000)) % totalDurasi
     while (sisa >= durasiItem[indeks]) {
       sisa -= durasiItem[indeks]
       indeks++
@@ -70,9 +95,14 @@ export default function Playback() {
   }
 
   async function jalankan() {
-    const baru = await mulaiPlayback(Number(playlistId), tvIds)
-    setAktif(baru)
+    setPesanError('')
     setKonfirmasiGanti(false)
+    try {
+      const baru = await mulaiPlayback(Number(playlistId), tvIds)
+      setAktif(baru)
+    } catch (err) {
+      setPesanError(err.message)
+    }
   }
 
   function handlePutar() {
@@ -81,8 +111,13 @@ export default function Playback() {
   }
 
   async function handleHentikan() {
-    await hentikanPlayback()
-    setAktif(null)
+    setPesanError('')
+    try {
+      await hentikanPlayback()
+      setAktif(null)
+    } catch (err) {
+      setPesanError(err.message)
+    }
   }
 
   function labelAntrean(i) {
@@ -108,9 +143,9 @@ export default function Playback() {
         >
           <option value="">Pilih playlist</option>
           {daftarPlaylist.map((p) => (
-            <option key={p.id} value={p.id} disabled={p.itemIds.length === 0}>
+            <option key={p.id} value={p.id} disabled={p.konten.length === 0}>
               {p.nama}
-              {p.itemIds.length === 0 ? ' (kosong)' : ''}
+              {p.konten.length === 0 ? ' (kosong)' : ''}
               {aktif && aktif.playlistId === p.id ? ' (sedang tayang)' : ''}
             </option>
           ))}
@@ -123,6 +158,12 @@ export default function Playback() {
           <Play size={16} /> Putar
         </button>
       </div>
+
+      {pesanError && (
+        <p className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-2 text-body text-danger">
+          {pesanError}
+        </p>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_1fr]">
         <div className="self-start overflow-hidden rounded-xl border border-line bg-white shadow-card">
@@ -196,32 +237,32 @@ export default function Playback() {
             </div>
 
             <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-lg bg-dark">
-  {aktif && kini && kini.url ? (
-    <video
-      key={kini.id}
-      src={kini.url}
-      autoPlay
-      muted
-      playsInline
-      onLoadedMetadata={(e) => {
-        e.currentTarget.currentTime = posisi
-      }}
-      className="h-full w-full object-contain"
-    />
-  ) : (
-    <Film size={48} className="text-white/30" />
-  )}
-  {kini && aktif && (
-    <p className="absolute bottom-3 left-4 text-body font-semibold text-white drop-shadow">
-      {kini.judul}
-    </p>
-  )}
-  {!aktif && (
-    <p className="absolute bottom-3 left-4 text-body text-white/70">
-      Pilih playlist dan perangkat, lalu klik Putar.
-    </p>
-  )}
-</div>
+              {aktif && kini && kini.url ? (
+                <video
+                  key={kini.id}
+                  src={kini.url}
+                  autoPlay
+                  muted
+                  playsInline
+                  onLoadedMetadata={(e) => {
+                    e.currentTarget.currentTime = posisi
+                  }}
+                  className="h-full w-full object-contain"
+                />
+              ) : (
+                <Film size={48} className="text-white/30" />
+              )}
+              {kini && aktif && (
+                <p className="absolute bottom-3 left-4 text-body font-semibold text-white drop-shadow">
+                  {kini.judul}
+                </p>
+              )}
+              {!aktif && (
+                <p className="absolute bottom-3 left-4 text-body text-white/70">
+                  Pilih playlist dan perangkat, lalu klik Putar.
+                </p>
+              )}
+            </div>
 
             <div className="mt-3 flex items-center gap-3 text-caption text-muted">
               <span>{formatDurasi(aktif ? posisi : 0)}</span>
@@ -264,7 +305,7 @@ export default function Playback() {
                       {labelAntrean(i)}
                     </p>
                   </div>
-                  <span className="text-body text-muted">{k.durasi}</span>
+                  <span className="text-body text-muted">{formatDurasi(k.detik)}</span>
                 </div>
               )
             })}
