@@ -11,6 +11,7 @@ import Playlist from '../pages/Playlist';
 import PlaylistDetail from '../pages/PlaylistDetail';
 import AkunAdmin from "../pages/AkunAdmin";
 import History from '../pages/History'
+import Player from '../pages/Player'
 
 
 // Sementara, untuk halaman yang belum dibuat.
@@ -32,6 +33,8 @@ function AppRoutes() {
       <Route path="/login" element={<Login />} />
       <Route path="/lupa-kata-sandi" element={<LupaKataSandi />} />
       <Route path="/forgot-password" element={<LupaKataSandi />} />
+
+      <Route path="/player" element={<Player />} />
 
 
       {/* Halaman admin: semua memakai sidebar + header */}
