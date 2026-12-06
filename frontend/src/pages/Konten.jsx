@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Film,
   CheckCircle2,
@@ -15,210 +15,123 @@ import TambahKontenModal from "../components/konten/TambahKontenModal";
 import HapusKontenModal from "../components/konten/HapusKontenModal";
 
 import {
-  getPlaylist,
-  getPemakaiKonten,
-} from "../services/playlistService";
-
-import {
   getKonten,
+  getPlaylistUntukKonten,
+  tambahKonten,
   hapusKonten,
 } from "../services/kontenService";
+import { formatUkuran } from "../utils/format";
 
-// Data contoh untuk tampilan statistik.
-const stats = {
-  total: 248,
-  aktif: 231,
-  usedGB: 340,
-  totalGB: 500,
-};
+const PER_HALAMAN = 10;
 
-const initialContents = [
-  {
-    id: 1,
-    title: "Selamat Datang di Nusantara",
-    category: "Informasi Publik",
-    duration: "02:45",
-    size: "184 MB",
-    date: "30 Sep 2026",
-  },
-  {
-    id: 2,
-    title: "Promo Produk Q4",
-    category: "Promosi",
-    duration: "00:30",
-    size: "42 MB",
-    date: "29 Sep 2026",
-  },
-  {
-    id: 3,
-    title: "Panduan Layanan Digital",
-    category: "Tutorial",
-    duration: "04:12",
-    size: "256 MB",
-    date: "28 Sep 2026",
-  },
-  {
-    id: 4,
-    title: "Kampanye Produk Oktober",
-    category: "Promosi",
-    duration: "01:15",
-    size: "98 MB",
-    date: "27 Sep 2026",
-  },
-  {
-    id: 5,
-    title: "Keselamatan di Area Publik",
-    category: "Edukasi",
-    duration: "03:08",
-    size: "210 MB",
-    date: "25 Sep 2026",
-  },
-  {
-    id: 6,
-    title: "Program Akhir Pekan",
-    category: "Hiburan",
-    duration: "00:45",
-    size: "61 MB",
-    date: "24 Sep 2026",
-  },
-  {
-    id: 7,
-    title: "Materi Internal Cabang",
-    category: "Internal",
-    duration: "05:20",
-    size: "318 MB",
-    date: "22 Sep 2026",
-  },
-];
+function formatTanggal(waktu) {
+  const tanggal = new Date(waktu);
+
+  if (Number.isNaN(tanggal.getTime())) return "-";
+
+  return tanggal.toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
 
 function Konten() {
-  const [daftar, setDaftar] = useState(initialContents);
+  const [daftar, setDaftar] = useState([]);
   const [daftarPlaylist, setDaftarPlaylist] = useState([]);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(stats.total);
+  const [memuat, setMemuat] = useState(true);
+  const [pesanError, setPesanError] = useState("");
+  const [pesanInfo, setPesanInfo] = useState("");
   const [showAdd, setShowAdd] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [errorHapus, setErrorHapus] = useState("");
+  const [sedangHapus, setSedangHapus] = useState(false);
 
-  // Ambil data konten dan playlist saat halaman dibuka.
-  useEffect(() => {
-    async function muatData() {
-      try {
-        const [dataKonten, dataPlaylist] = await Promise.all([
-          getKonten(),
-          getPlaylist(),
-        ]);
+  // Ambil data konten dan playlist dari backend.
+  const muatData = useCallback(async () => {
+    try {
+      const [dataKonten, dataPlaylist] = await Promise.all([
+        getKonten(),
+        getPlaylistUntukKonten(),
+      ]);
 
-        setDaftar(dataKonten);
-        setDaftarPlaylist(dataPlaylist);
-        setTotal(dataKonten.length);
-      } catch (error) {
-        console.error("Gagal memuat data konten atau playlist:", error);
-      }
+      setDaftar(dataKonten);
+      setDaftarPlaylist(dataPlaylist);
+      setPesanError("");
+    } catch (error) {
+      setPesanError(error.message);
+    } finally {
+      setMemuat(false);
     }
-
-    muatData();
   }, []);
 
-  const storagePercent = Math.round(
-    (stats.usedGB / stats.totalGB) * 100
-  );
+  useEffect(() => {
+    muatData();
+  }, [muatData]);
+
+  const total = daftar.length;
+  const dipakai = daftar.filter((k) => k.jumlahPlaylist > 0).length;
+  const totalByte = daftar.reduce((jumlah, k) => jumlah + k.ukuranByte, 0);
 
   const keyword = search.toLowerCase();
-
   const filtered = daftar.filter((item) =>
-  (item.title ?? item.judul ?? "")
-    .toLowerCase()
-    .includes(keyword)
-);
+    item.judul.toLowerCase().includes(keyword)
+  );
 
-  // Tambah konten dari modal.
+  const totalHalaman = Math.max(1, Math.ceil(filtered.length / PER_HALAMAN));
+  const halamanAktif = Math.min(page, totalHalaman);
+  const tampil = filtered.slice(
+    (halamanAktif - 1) * PER_HALAMAN,
+    halamanAktif * PER_HALAMAN
+  );
+
+  // Tambah konten dari modal. Error dilempar agar tampil di dalam modal.
   const handleTambah = async (data) => {
-    try {
-      // TODO:
-      // Kirim data.file, data.judul, data.kategori,
-      // data.deskripsi, dan data.playlistIds ke backend.
-      //
-      // Setelah API penyimpanan tersedia, panggil service
-      // untuk menyimpan konten dan relasi playlist.
-      // Lalu muat ulang daftar konten dari API.
+    const { gagal } = await tambahKonten(data);
 
-      const today = new Date().toLocaleDateString("id-ID", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      });
+    await muatData();
+    setShowAdd(false);
 
-      const newItem = {
-        id: Date.now(),
-        title: data.judul,
-        category: data.kategori,
-        duration: data.duration,
-        size: data.size,
-        date: today,
-      };
+    if (gagal.length > 0) {
+      const namaPlaylist = (id) =>
+        daftarPlaylist.find((p) => p.id === id)?.nama ?? `Playlist ${id}`;
 
-      // Sementara menggunakan state lokal.
-      setDaftar((lama) => [newItem, ...lama]);
-      setTotal((lama) => lama + 1);
-      setShowAdd(false);
-    } catch (error) {
-      console.error("Gagal menambahkan konten:", error);
-      window.alert("Konten gagal ditambahkan.");
+      setPesanInfo(
+        "Konten tersimpan, tetapi belum masuk ke: " +
+          gagal.map((g) => `${namaPlaylist(g.id)} (${g.pesan})`).join("; ") +
+          "."
+      );
+    } else {
+      setPesanInfo("");
     }
   };
 
-  // Hapus konten dengan memeriksa playlist yang menggunakannya.
-  async function handleHapus(id) {
-    try {
-      const pemakai = await getPemakaiKonten(id);
+  function bukaHapus(item) {
+    setErrorHapus("");
+    setDeleteTarget(item);
+  }
 
-      const tayang = pemakai.find((p) => p.tayang);
-
-      // Konten tidak boleh dihapus jika playlist sedang tayang.
-      if (tayang) {
-        window.alert(
-          `Konten ini ada di playlist "${tayang.nama}" yang sedang tayang, jadi belum bisa dihapus.`
-        );
-
-        return false;
-      }
-
-      const pesan =
-        pemakai.length > 0
-          ? `Konten ini dipakai di ${pemakai.length} playlist dan akan ikut keluar dari playlist tersebut. Lanjutkan?`
-          : "Hapus konten ini?";
-
-      if (!window.confirm(pesan)) {
-        return false;
-      }
-
-      await hapusKonten(id);
-
-      setDaftar((lama) =>
-        lama.filter((item) => item.id !== id)
-      );
-
-      setTotal((lama) => Math.max(0, lama - 1));
-
-      return true;
-    } catch (error) {
-      console.error("Gagal menghapus konten:", error);
-      window.alert(
-        "Konten gagal dihapus. Silakan coba lagi."
-      );
-
-      return false;
-    }
+  function tutupHapus() {
+    setDeleteTarget(null);
+    setErrorHapus("");
   }
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
 
-    const berhasil = await handleHapus(deleteTarget.id);
+    setSedangHapus(true);
+    setErrorHapus("");
 
-    if (berhasil) {
+    try {
+      await hapusKonten(deleteTarget.id);
+      await muatData();
       setDeleteTarget(null);
+    } catch (error) {
+      setErrorHapus(error.message);
+    } finally {
+      setSedangHapus(false);
     }
   };
 
@@ -226,32 +139,33 @@ function Konten() {
     <div className="space-y-6">
       {/* Kartu ringkasan */}
       <div className="grid gap-6 md:grid-cols-3">
-        <StatCard
-          label="Total konten"
-          value={total}
-          icon={Film}
-        />
+        <StatCard label="Total konten" value={total} icon={Film} />
 
         <StatCard
-          label="Aktif"
-          value={stats.aktif}
+          label="Dipakai di playlist"
+          value={dipakai}
           icon={CheckCircle2}
         />
 
         <StatCard
-          label="Penyimpanan"
-          value={`${storagePercent}%`}
-          note={`${stats.usedGB} dari ${stats.totalGB} GB`}
+          label="Penyimpanan terpakai"
+          value={formatUkuran(totalByte)}
+          note={`${total} file`}
           icon={HardDrive}
-        >
-          <div className="mt-3 h-1.5 rounded-full bg-line">
-            <div
-              className="h-1.5 rounded-full bg-primary"
-              style={{ width: `${storagePercent}%` }}
-            />
-          </div>
-        </StatCard>
+        />
       </div>
+
+      {pesanError && (
+        <p className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-2 text-body text-danger">
+          {pesanError}
+        </p>
+      )}
+
+      {pesanInfo && (
+        <p className="rounded-lg border border-line bg-surface px-4 py-2 text-body text-ink">
+          {pesanInfo}
+        </p>
+      )}
 
       {/* Pencarian dan tombol tambah */}
       <div className="flex gap-4">
@@ -289,30 +203,16 @@ function Konten() {
           <table className="w-full text-left">
             <thead className="bg-surface border-b border-line">
               <tr className="text-caption uppercase tracking-wider text-muted">
-                <th className="px-5 py-3 font-normal">
-                  Konten
-                </th>
-
-                <th className="px-5 py-3 font-normal">
-                  Durasi
-                </th>
-
-                <th className="px-5 py-3 font-normal">
-                  Ukuran
-                </th>
-
-                <th className="px-5 py-3 font-normal">
-                  Tanggal upload
-                </th>
-
-                <th className="px-5 py-3 font-normal text-right">
-                  Aksi
-                </th>
+                <th className="px-5 py-3 font-normal">Konten</th>
+                <th className="px-5 py-3 font-normal">Durasi</th>
+                <th className="px-5 py-3 font-normal">Ukuran</th>
+                <th className="px-5 py-3 font-normal">Tanggal upload</th>
+                <th className="px-5 py-3 font-normal text-right">Aksi</th>
               </tr>
             </thead>
 
             <tbody>
-              {filtered.map((item) => (
+              {tampil.map((item) => (
                 <tr
                   key={item.id}
                   className="border-b border-line last:border-b-0 hover:bg-surface/60"
@@ -325,32 +225,32 @@ function Konten() {
 
                       <div>
                         <p className="text-body font-medium text-ink">
-                          {item.title ?? item.judul}
+                          {item.judul}
                         </p>
-
                         <p className="text-caption text-muted">
+                          {item.namaFile}
                         </p>
                       </div>
                     </div>
                   </td>
 
                   <td className="px-5 py-4 text-body text-muted">
-                    {item.duration ?? item.durasi ?? "-"}
+                    {item.durasi}
                   </td>
 
                   <td className="px-5 py-4 text-body text-muted">
-                    {item.size ?? item.ukuran ?? "-"}
+                    {item.ukuranTeks}
                   </td>
 
                   <td className="px-5 py-4 text-body text-muted">
-                    {item.date ?? item.tanggal_upload ?? "-"}
+                    {formatTanggal(item.tanggal)}
                   </td>
 
                   <td className="px-5 py-4 text-right">
                     <button
                       type="button"
-                      onClick={() => setDeleteTarget(item)}
-                      aria-label={`Hapus ${item.title ?? item.judul}`}
+                      onClick={() => bukaHapus(item)}
+                      aria-label={`Hapus ${item.judul}`}
                       className="p-2 rounded-md text-danger hover:bg-danger/10"
                     >
                       <Trash2 size={16} />
@@ -359,13 +259,17 @@ function Konten() {
                 </tr>
               ))}
 
-              {filtered.length === 0 && (
+              {tampil.length === 0 && (
                 <tr>
                   <td
                     colSpan={5}
                     className="px-5 py-12 text-center text-body text-muted"
                   >
-                    Konten tidak ditemukan.
+                    {memuat
+                      ? "Memuat data..."
+                      : daftar.length === 0
+                      ? "Belum ada konten."
+                      : "Konten tidak ditemukan."}
                   </td>
                 </tr>
               )}
@@ -376,27 +280,27 @@ function Konten() {
         {/* Footer tabel */}
         <div className="px-5 py-4 border-t border-line flex items-center justify-between">
           <p className="text-caption text-muted">
-            Menampilkan {filtered.length} dari {total} data
+            Menampilkan {tampil.length} dari {filtered.length} data
           </p>
 
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setPage(Math.max(1, page - 1))}
+              onClick={() => setPage(Math.max(1, halamanAktif - 1))}
               aria-label="Halaman sebelumnya"
               className="w-8 h-8 inline-flex items-center justify-center rounded-md border border-line text-muted hover:bg-surface"
             >
               <ChevronLeft size={16} />
             </button>
 
-            {[1, 2, 3].map((n) => (
+            {Array.from({ length: totalHalaman }, (_, i) => i + 1).map((n) => (
               <button
                 key={n}
                 type="button"
                 onClick={() => setPage(n)}
                 className={
                   "w-8 h-8 rounded-md text-body font-medium " +
-                  (page === n
+                  (halamanAktif === n
                     ? "bg-primary text-white"
                     : "border border-line text-muted hover:bg-surface")
                 }
@@ -407,7 +311,7 @@ function Konten() {
 
             <button
               type="button"
-              onClick={() => setPage(Math.min(3, page + 1))}
+              onClick={() => setPage(Math.min(totalHalaman, halamanAktif + 1))}
               aria-label="Halaman berikutnya"
               className="w-8 h-8 inline-flex items-center justify-center rounded-md border border-line text-muted hover:bg-surface"
             >
@@ -430,7 +334,9 @@ function Konten() {
       {deleteTarget && (
         <HapusKontenModal
           item={deleteTarget}
-          onClose={() => setDeleteTarget(null)}
+          pesanError={errorHapus}
+          sedangProses={sedangHapus}
+          onClose={tutupHapus}
           onConfirm={handleDelete}
         />
       )}
