@@ -10,16 +10,18 @@ const KUNCI_ADMIN = 'infosphere_current_admin'
 export async function request(path, { method = 'GET', body } = {}) {
   const headers = {}
   const token = localStorage.getItem(KUNCI_TOKEN)
+  const adalahFormData = body instanceof FormData
 
   if (token) headers.Authorization = `Bearer ${token}`
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  // Untuk FormData, biarkan browser yang mengisi Content-Type
+  if (body !== undefined && !adalahFormData) headers['Content-Type'] = 'application/json'
 
   let res
   try {
     res = await fetch(`${API_URL}${path}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined ? undefined : adalahFormData ? body : JSON.stringify(body),
     })
   } catch {
     throw new Error('Server backend belum aktif.')

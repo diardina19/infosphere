@@ -1,24 +1,12 @@
 import { useRef, useState } from "react";
 import { Film } from "lucide-react";
 import Modal from "../Modal";
+import { formatDurasi, formatUkuran } from "../../utils/format";
+
+const BATAS_BYTE = 700 * 1024 * 1024;
 
 const inputClass =
   "w-full h-10 px-3 bg-white border border-line rounded-lg text-body text-ink placeholder:text-muted focus:outline-none focus:border-primary";
-
-function formatSize(bytes) {
-  const mb = bytes / (1024 * 1024);
-
-  if (mb >= 1024) return `${(mb / 1024).toFixed(1)} GB`;
-
-  return `${Math.max(1, Math.round(mb))} MB`;
-}
-
-function formatDuration(seconds) {
-  const m = Math.floor(seconds / 60);
-  const s = Math.floor(seconds % 60);
-
-  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-}
 
 export default function TambahKontenModal({
   daftarPlaylist = [],
@@ -29,9 +17,10 @@ export default function TambahKontenModal({
 
   const [judul, setJudul] = useState("");
   const [file, setFile] = useState(null);
-  const [duration, setDuration] = useState("");
+  const [detik, setDetik] = useState(0);
   const [playlistIds, setPlaylistIds] = useState([]);
   const [error, setError] = useState("");
+  const [sedangSimpan, setSedangSimpan] = useState(false);
 
   function togglePlaylist(id) {
     setPlaylistIds((lama) =>
@@ -42,10 +31,18 @@ export default function TambahKontenModal({
   const handleFile = (e) => {
     const selected = e.target.files?.[0];
 
+    // Agar file yang sama bisa dipilih kembali.
+    e.target.value = "";
+
     if (!selected) return;
 
+    if (selected.size > BATAS_BYTE) {
+      setError("Ukuran video maksimal 700 MB.");
+      return;
+    }
+
     setFile(selected);
-    setDuration("");
+    setDetik(0);
     setError("");
 
     // Baca durasi video dari metadata file di browser.
@@ -56,7 +53,7 @@ export default function TambahKontenModal({
 
     video.onloadedmetadata = () => {
       if (Number.isFinite(video.duration)) {
-        setDuration(formatDuration(video.duration));
+        setDetik(Math.round(video.duration));
       }
 
       URL.revokeObjectURL(videoUrl);
@@ -67,12 +64,9 @@ export default function TambahKontenModal({
     };
 
     video.src = videoUrl;
-
-    // Agar file yang sama bisa dipilih kembali.
-    e.target.value = "";
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (!judul.trim()) {
@@ -85,18 +79,26 @@ export default function TambahKontenModal({
       return;
     }
 
-    if (typeof onSubmit !== "function") {
-      setError("Fungsi penyimpanan konten belum tersedia.");
+    if (!detik) {
+      setError("Durasi video belum terbaca. Tunggu sebentar atau pilih file lain.");
       return;
     }
 
-    onSubmit({
-      judul: judul.trim(),
-      file,
-      duration: duration || "-",
-      size: formatSize(file.size),
-      playlistIds,
-    });
+    setSedangSimpan(true);
+    setError("");
+
+    try {
+      await onSubmit({
+        judul: judul.trim(),
+        file,
+        detik,
+        playlistIds,
+      });
+    } catch (err) {
+      setError(err.message || "Konten gagal disimpan.");
+    } finally {
+      setSedangSimpan(false);
+    }
   };
 
   return (
@@ -138,7 +140,7 @@ export default function TambahKontenModal({
                   </p>
 
                   <p className="text-caption text-muted">
-                    {formatSize(file.size)} · {duration || "--:--"}
+                    {formatUkuran(file.size)} · {detik ? formatDurasi(detik) : "--:--"}
                   </p>
                 </>
               ) : (
@@ -149,7 +151,8 @@ export default function TambahKontenModal({
             <button
               type="button"
               onClick={() => fileInput.current?.click()}
-              className="h-8 px-3 shrink-0 rounded-lg border border-line bg-white text-body font-medium text-ink hover:bg-surface"
+              disabled={sedangSimpan}
+              className="h-8 px-3 shrink-0 rounded-lg border border-line bg-white text-body font-medium text-ink hover:bg-surface disabled:opacity-40"
             >
               {file ? "Ganti File" : "Pilih File"}
             </button>
@@ -157,11 +160,15 @@ export default function TambahKontenModal({
             <input
               ref={fileInput}
               type="file"
-              accept="video/*"
+              accept="video/mp4,video/webm"
               onChange={handleFile}
               className="hidden"
             />
           </div>
+
+          <p className="mt-1.5 text-caption text-muted">
+            Format MP4 atau WebM, maksimal 700 MB.
+          </p>
         </div>
 
         {/* Pilihan playlist */}
@@ -183,7 +190,7 @@ export default function TambahKontenModal({
                     type="checkbox"
                     checked={playlistIds.includes(p.id)}
                     onChange={() => togglePlaylist(p.id)}
-                    disabled={p.tayang}
+                    disabled={p.tayang || sedangSimpan}
                   />
 
                   <span>{p.nama}</span>
@@ -199,22 +206,30 @@ export default function TambahKontenModal({
           )}
         </div>
 
+        {sedangSimpan && (
+          <p className="text-caption text-muted">
+            Mengunggah video, mohon tunggu. File besar bisa memakan waktu beberapa saat.
+          </p>
+        )}
+
         {error && <p className="text-caption text-danger">{error}</p>}
 
         <div className="flex justify-end gap-3 pt-2">
           <button
             type="button"
             onClick={onClose}
-            className="h-10 px-4 rounded-lg border border-line bg-white text-body font-semibold text-ink hover:bg-surface"
+            disabled={sedangSimpan}
+            className="h-10 px-4 rounded-lg border border-line bg-white text-body font-semibold text-ink hover:bg-surface disabled:opacity-40"
           >
             Batalkan
           </button>
 
           <button
             type="submit"
-            className="h-10 px-4 rounded-lg bg-primary hover:bg-dark text-white text-body font-semibold"
+            disabled={sedangSimpan}
+            className="h-10 px-4 rounded-lg bg-primary hover:bg-dark text-white text-body font-semibold disabled:opacity-60"
           >
-            Simpan Konten
+            {sedangSimpan ? "Menyimpan..." : "Simpan Konten"}
           </button>
         </div>
       </form>
