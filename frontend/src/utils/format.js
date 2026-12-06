@@ -69,3 +69,13 @@ export function statusPlaylist(playlist) {
 export function formatIdTv(id) {
   return `TV-${String(id).padStart(3, "0")}`;
 }
+
+// 184549376 -> "176 MB"
+export function formatUkuran(byte) {
+  const mb = (Number(byte) || 0) / (1024 * 1024);
+
+  if (mb <= 0) return "0 MB";
+  if (mb >= 1024) return `${(mb / 1024).toFixed(1)} GB`;
+
+  return `${Math.max(1, Math.round(mb))} MB`;
+}
