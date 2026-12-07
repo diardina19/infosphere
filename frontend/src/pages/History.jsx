@@ -1,33 +1,25 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Search, Download, Eye, Radio, Clock, Play, ChevronLeft, ChevronRight } from 'lucide-react'
 import StatCard from '../components/StatCard'
+import HasilBadge from '../components/HasilBadge'
 import RiwayatDetailModal from '../components/RiwayatDetailModal'
-import { getRiwayat, durasiSiaran } from '../services/riwayatService'
+import { getRiwayat } from '../services/riwayatService'
+import { getDaftarTv } from '../services/playbackService'
 import { formatDurasi, formatWaktu } from '../utils/format'
 
-const PER_HALAMAN = 8
-
-const HASIL = {
-  tayang: { label: 'Sedang tayang', kelas: 'bg-success/10 text-success' },
-  dihentikan: { label: 'Dihentikan', kelas: 'bg-surface text-muted' },
-  diganti: { label: 'Diganti', kelas: 'bg-tint text-primary' },
-}
-
-// ms -> "2026-10-21" (tanggal lokal)
-function tanggalLokal(ms) {
-  return new Date(ms).toLocaleDateString('en-CA')
-}
+const PER_HALAMAN = 10
 
 function eksporCsv(baris) {
-  const kepala = ['Mulai', 'Selesai', 'Playlist', 'Konten', 'TV', 'Durasi', 'Hasil']
+  const kepala = ['Mulai', 'Selesai', 'Playlist', 'Jumlah TV', 'TV terputus', 'Durasi', 'Status', 'Dijalankan oleh']
   const isi = baris.map((r) => [
     formatWaktu(r.mulai),
     r.selesai ? formatWaktu(r.selesai) : '-',
     r.playlistNama,
-    r.konten.map((k) => k.judul).join(' | '),
-    r.tv.join(' | '),
-    formatDurasi(durasiSiaran(r)),
-    HASIL[r.hasil].label,
+    r.jumlahTv,
+    r.jumlahTerputus,
+    formatDurasi(r.detik),
+    r.status === 'tayang' ? 'Sedang tayang' : 'Selesai',
+    r.admin ?? '-',
   ])
   const csv = [kepala, ...isi]
     .map((b) => b.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','))
@@ -44,39 +36,82 @@ function eksporCsv(baris) {
 
 export default function History() {
   const [daftar, setDaftar] = useState([])
+  const [total, setTotal] = useState(0)
+  const [ringkasan, setRingkasan] = useState({ siaranHariIni: 0, durasiHariIni: 0, sedangTayang: 0 })
+  const [daftarTv, setDaftarTv] = useState([])
+
   const [cari, setCari] = useState('')
+  const [cariTunda, setCariTunda] = useState('')
   const [tanggal, setTanggal] = useState('')
-  const [filterTv, setFilterTv] = useState('semua')
-  const [filterHasil, setFilterHasil] = useState('semua')
+  const [status, setStatus] = useState('semua')
+  const [idTv, setIdTv] = useState('semua')
   const [halaman, setHalaman] = useState(1)
-  const [detail, setDetail] = useState(null)
+
+  const [detailId, setDetailId] = useState(null)
+  const [memuat, setMemuat] = useState(true)
+  const [mengekspor, setMengekspor] = useState(false)
+  const [pesanError, setPesanError] = useState('')
+  const urutan = useRef(0)
+
+  const filter = { cari: cariTunda, tanggal, status, idTv }
+
+  // Pencarian ditunda sebentar agar tidak memanggil server di setiap ketikan
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setCariTunda(cari)
+      setHalaman(1)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [cari])
 
   useEffect(() => {
-    getRiwayat().then(setDaftar)
+    getDaftarTv().then(setDaftarTv).catch(() => {})
   }, [])
 
-  const namaTv = [...new Set(daftar.flatMap((r) => r.tv))].sort()
+  const muat = useCallback(
+    async (diam = false) => {
+      const nomor = ++urutan.current
+      try {
+        const hasil = await getRiwayat({
+          halaman,
+          batas: PER_HALAMAN,
+          cari: cariTunda,
+          tanggal,
+          status,
+          idTv,
+        })
+        if (nomor !== urutan.current) return // ada permintaan yang lebih baru
 
-  const hariIni = tanggalLokal(Date.now())
-  const siaranHariIni = daftar.filter((r) => tanggalLokal(r.mulai) === hariIni)
-  const durasiHariIni = siaranHariIni.reduce((jumlah, r) => jumlah + durasiSiaran(r), 0)
-  const sedangTayang = daftar.some((r) => r.hasil === 'tayang')
+        setDaftar(hasil.data)
+        setTotal(hasil.total)
+        setRingkasan(hasil.ringkasan)
+        setPesanError('')
+      } catch (err) {
+        if (!diam && nomor === urutan.current) setPesanError(err.message)
+      } finally {
+        if (nomor === urutan.current) setMemuat(false)
+      }
+    },
+    [halaman, cariTunda, tanggal, status, idTv]
+  )
 
-  const kata = cari.toLowerCase()
-  const hasil = daftar.filter((r) => {
-    const teks = `${r.playlistNama} ${r.konten.map((k) => k.judul).join(' ')} ${r.tv.join(' ')}`.toLowerCase()
-    return (
-      teks.includes(kata) &&
-      (!tanggal || tanggalLokal(r.mulai) === tanggal) &&
-      (filterTv === 'semua' || r.tv.includes(filterTv)) &&
-      (filterHasil === 'semua' || r.hasil === filterHasil)
-    )
-  })
+  useEffect(() => {
+    muat()
+  }, [muat])
 
-  const totalHalaman = Math.max(1, Math.ceil(hasil.length / PER_HALAMAN))
+  // Segarkan tiap 10 detik agar siaran yang berjalan ikut terbarui
+  useEffect(() => {
+    const timer = setInterval(() => muat(true), 10000)
+    return () => clearInterval(timer)
+  }, [muat])
+
+  const totalHalaman = Math.max(1, Math.ceil(total / PER_HALAMAN))
   const halamanAktif = Math.min(halaman, totalHalaman)
   const awal = (halamanAktif - 1) * PER_HALAMAN
-  const tampil = hasil.slice(awal, awal + PER_HALAMAN)
+
+  useEffect(() => {
+    if (halaman > totalHalaman) setHalaman(totalHalaman)
+  }, [halaman, totalHalaman])
 
   const inputKelas =
     'h-10 rounded-lg border border-line bg-white px-3 text-body text-ink focus:border-primary focus:outline-none'
@@ -88,54 +123,87 @@ export default function History() {
     }
   }
 
+  // Ekspor semua hasil yang cocok dengan filter, bukan hanya halaman ini
+  async function handleEkspor() {
+    setMengekspor(true)
+    setPesanError('')
+
+    try {
+      const semua = []
+      let h = 1
+
+      while (true) {
+        const hasil = await getRiwayat({ ...filter, halaman: h, batas: 100 })
+        semua.push(...hasil.data)
+        if (hasil.data.length === 0 || semua.length >= hasil.total) break
+        h++
+      }
+
+      eksporCsv(semua)
+    } catch (err) {
+      setPesanError(err.message)
+    } finally {
+      setMengekspor(false)
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-        <StatCard label="Siaran hari ini" value={siaranHariIni.length} icon={Radio} />
-        <StatCard label="Durasi tayang hari ini" value={formatDurasi(durasiHariIni)} icon={Clock} />
+        <StatCard label="Siaran hari ini" value={ringkasan.siaranHariIni} icon={Radio} />
+        <StatCard
+          label="Durasi tayang hari ini"
+          value={formatDurasi(ringkasan.durasiHariIni)}
+          icon={Clock}
+        />
         <StatCard
           label="Sedang tayang"
-          value={sedangTayang ? 1 : 0}
+          value={ringkasan.sedangTayang}
           icon={Play}
           iconClass="bg-success/10 text-success"
         />
       </div>
+
+      {pesanError && (
+        <p className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-2 text-body text-danger">
+          {pesanError}
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-[220px] flex-1">
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input
             value={cari}
-            onChange={ubahFilter(setCari)}
-            placeholder="Cari playlist, konten, atau nama TV..."
+            onChange={(e) => setCari(e.target.value)}
+            placeholder="Cari nama playlist..."
             className={`${inputKelas} w-full pl-9 placeholder:text-muted`}
           />
         </div>
 
         <input type="date" value={tanggal} onChange={ubahFilter(setTanggal)} className={inputKelas} />
 
-        <select value={filterTv} onChange={ubahFilter(setFilterTv)} className={`${inputKelas} cursor-pointer`}>
+        <select value={idTv} onChange={ubahFilter(setIdTv)} className={`${inputKelas} cursor-pointer`}>
           <option value="semua">Semua perangkat</option>
-          {namaTv.map((nama) => (
-            <option key={nama} value={nama}>
-              {nama}
+          {daftarTv.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.nama}
             </option>
           ))}
         </select>
 
-        <select value={filterHasil} onChange={ubahFilter(setFilterHasil)} className={`${inputKelas} cursor-pointer`}>
-          <option value="semua">Semua hasil</option>
+        <select value={status} onChange={ubahFilter(setStatus)} className={`${inputKelas} cursor-pointer`}>
+          <option value="semua">Semua status</option>
           <option value="tayang">Sedang tayang</option>
-          <option value="dihentikan">Dihentikan</option>
-          <option value="diganti">Diganti</option>
+          <option value="selesai">Selesai</option>
         </select>
 
         <button
-          onClick={() => eksporCsv(hasil)}
-          disabled={hasil.length === 0}
+          onClick={handleEkspor}
+          disabled={total === 0 || mengekspor}
           className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-line bg-white px-4 text-body font-semibold text-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40"
         >
-          <Download size={16} /> Ekspor CSV
+          <Download size={16} /> {mengekspor ? 'Mengekspor...' : 'Ekspor CSV'}
         </button>
       </div>
 
@@ -145,39 +213,34 @@ export default function History() {
             <thead className="border-b border-line bg-surface">
               <tr className="text-[11px] font-semibold uppercase tracking-wider text-muted">
                 <th className="px-6 py-3 font-semibold">Mulai</th>
-                <th className="px-5 py-3 font-semibold">Selesai</th>
                 <th className="px-5 py-3 font-semibold">Playlist</th>
-                <th className="px-5 py-3 font-semibold">Konten</th>
                 <th className="px-5 py-3 font-semibold">TV</th>
                 <th className="px-5 py-3 font-semibold">Durasi</th>
-                <th className="px-5 py-3 font-semibold">Hasil</th>
+                <th className="px-5 py-3 font-semibold">Status</th>
                 <th className="px-5 py-3 text-right font-semibold">Detail</th>
               </tr>
             </thead>
             <tbody>
-              {tampil.map((r) => (
+              {daftar.map((r) => (
                 <tr key={r.id} className="border-b border-line last:border-b-0 hover:bg-surface/60">
                   <td className="px-6 py-4 text-body text-muted">{formatWaktu(r.mulai)}</td>
-                  <td className="px-5 py-4 text-body text-muted">
-                    {r.selesai ? formatWaktu(r.selesai) : '—'}
-                  </td>
                   <td className="px-5 py-4 text-body font-medium text-ink">{r.playlistNama}</td>
-                  <td className="px-5 py-4 text-body text-muted">{r.konten.length} konten</td>
-                  <td className="px-5 py-4 text-body text-muted">{r.tv.length} TV</td>
-                  <td className="px-5 py-4 font-mono text-body text-muted">
-                    {formatDurasi(durasiSiaran(r))}
+                  <td className="px-5 py-4 text-body text-muted">
+                    {r.jumlahTv} TV
+                    {r.jumlahTerputus > 0 && (
+                      <span className="ml-2 text-caption text-danger">
+                        · {r.jumlahTerputus} terputus
+                      </span>
+                    )}
                   </td>
+                  <td className="px-5 py-4 font-mono text-body text-muted">{formatDurasi(r.detik)}</td>
                   <td className="px-5 py-4">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-caption font-medium ${HASIL[r.hasil].kelas}`}
-                    >
-                      {HASIL[r.hasil].label}
-                    </span>
+                    <HasilBadge hasil={r.status} />
                   </td>
                   <td className="px-5 py-4">
                     <div className="flex justify-end">
                       <button
-                        onClick={() => setDetail(r)}
+                        onClick={() => setDetailId(r.id)}
                         aria-label="Lihat detail"
                         title="Lihat detail"
                         className="cursor-pointer rounded-md p-2 text-muted hover:bg-surface hover:text-primary"
@@ -189,13 +252,17 @@ export default function History() {
                 </tr>
               ))}
 
-              {tampil.length === 0 && (
+              {daftar.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-6 py-14 text-center">
-                    <p className="text-body font-medium text-muted">Belum ada riwayat siaran.</p>
-                    <p className="mt-1 text-caption text-muted">
-                      Riwayat muncul setelah ada siaran yang diputar dari menu Playback.
+                  <td colSpan={6} className="px-6 py-14 text-center">
+                    <p className="text-body font-medium text-muted">
+                      {memuat ? 'Memuat data...' : 'Belum ada riwayat siaran.'}
                     </p>
+                    {!memuat && (
+                      <p className="mt-1 text-caption text-muted">
+                        Riwayat muncul setelah ada siaran yang diputar dari menu Playback.
+                      </p>
+                    )}
                   </td>
                 </tr>
               )}
@@ -205,7 +272,7 @@ export default function History() {
 
         <div className="flex items-center justify-between border-t border-line px-6 py-4">
           <p className="text-caption text-muted">
-            Menampilkan {hasil.length === 0 ? 0 : awal + 1}–{awal + tampil.length} dari {hasil.length} data
+            Menampilkan {total === 0 ? 0 : awal + 1}–{awal + daftar.length} dari {total} data
           </p>
           <div className="flex items-center gap-2">
             <button
@@ -231,12 +298,8 @@ export default function History() {
         </div>
       </div>
 
-      {detail && (
-        <RiwayatDetailModal
-          riwayat={detail}
-          labelHasil={HASIL[detail.hasil].label}
-          onClose={() => setDetail(null)}
-        />
+      {detailId !== null && (
+        <RiwayatDetailModal idPlayback={detailId} onClose={() => setDetailId(null)} />
       )}
     </div>
   )

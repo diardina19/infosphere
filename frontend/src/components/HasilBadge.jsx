@@ -1,11 +1,13 @@
 const HASIL = {
   tayang: { label: "Sedang tayang", kelas: "bg-success/10 text-success" },
+  selesai: { label: "Selesai", kelas: "bg-surface text-muted" },
+  // Status lama, dibiarkan agar komponen lain tidak error
   dihentikan: { label: "Dihentikan", kelas: "bg-surface text-muted" },
   diganti: { label: "Diganti", kelas: "bg-tint text-primary" },
 };
 
 export default function HasilBadge({ hasil }) {
-  const { label, kelas } = HASIL[hasil];
+  const { label, kelas } = HASIL[hasil] ?? HASIL.selesai;
 
   return (
     <span
