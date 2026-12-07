@@ -38,7 +38,10 @@ export async function request(path, { method = 'GET', body } = {}) {
   }
 
   if (!res.ok) {
-    throw new Error(json.pesan || 'Terjadi kesalahan pada server.')
+    const err = new Error(json.pesan || 'Terjadi kesalahan pada server.')
+    err.status = res.status
+    throw err
   }
+
   return json
 }

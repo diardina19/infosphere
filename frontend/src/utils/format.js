@@ -62,7 +62,8 @@ export function formatWaktu(waktu) {
 
 export function statusPlaylist(playlist) {
   if (playlist?.tayang) return "tayang";
-  return playlist?.itemIds?.length > 0 ? "siap" : "kosong";
+  const jumlah = playlist?.jumlahKonten ?? playlist?.itemIds?.length ?? 0;
+  return jumlah > 0 ? "siap" : "kosong";
 }
 
 // 1 -> "TV-001"
