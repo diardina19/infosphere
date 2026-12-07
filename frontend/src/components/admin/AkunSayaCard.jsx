@@ -1,9 +1,10 @@
-import { Pencil, ShieldCheck, Mail, User, CheckCircle2, KeyRound } from "lucide-react";
+import { Pencil, ShieldCheck, KeyRound } from "lucide-react";
+import { formatTanggal } from "../../utils/format";
 
 export default function AkunSayaCard({ currentAdmin, onEditClick, onChangePasswordClick }) {
   if (!currentAdmin) return null;
 
-  const initials = (currentAdmin.name || "RA")
+  const initials = (currentAdmin.name || "AD")
     .split(" ")
     .map((w) => w[0])
     .slice(0, 2)
@@ -20,26 +21,12 @@ export default function AkunSayaCard({ currentAdmin, onEditClick, onChangePasswo
           <p className="text-caption text-muted">Akun administrator Anda saat ini</p>
         </div>
 
-        {/* Avatar Foto Profil atau Inisial */}
-        <div className="relative mb-4">
-          {currentAdmin.avatar ? (
-            <img
-              src={currentAdmin.avatar}
-              alt={currentAdmin.name}
-              className="w-24 h-24 rounded-full object-cover border-2 border-primary/20 shadow-md"
-            />
-          ) : (
-            <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-tint via-blue-50 to-[#dceaf5] border-2 border-primary/20 flex items-center justify-center shadow-inner">
-              <span className="text-2xl font-bold text-primary tracking-wide">
-                {initials}
-              </span>
-            </div>
-          )}
-          <div
-            title="Akun Terverifikasi & Aktif"
-            className="absolute bottom-0 right-0 w-7 h-7 rounded-full bg-success text-white flex items-center justify-center border-2 border-white shadow-sm"
-          >
-            <CheckCircle2 size={15} />
+        {/* Avatar Inisial */}
+        <div className="mb-4">
+          <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-tint via-blue-50 to-[#dceaf5] border-2 border-primary/20 flex items-center justify-center shadow-inner">
+            <span className="text-2xl font-bold text-primary tracking-wide">
+              {initials}
+            </span>
           </div>
         </div>
 
@@ -59,13 +46,12 @@ export default function AkunSayaCard({ currentAdmin, onEditClick, onChangePasswo
           </span>
         </div>
 
-        {/* Status Akun */}
+        {/* Tanggal Bergabung */}
         <div className="w-full mt-6 pt-4 border-t border-line text-left text-caption">
-          <div className="flex items-center justify-between text-muted">
-            <span>Status Akun:</span>
-            <span className="font-medium text-success flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-success"></span>
-              Aktif
+          <div className="flex items-center justify-between text-muted gap-2">
+            <span>Bergabung sejak:</span>
+            <span className="font-medium text-ink">
+              {formatTanggal(currentAdmin.createdAt)}
             </span>
           </div>
         </div>

@@ -22,6 +22,7 @@ import {
   tambahAdmin,
   changePassword,
 } from "../services/adminService";
+import { formatTanggal } from "../utils/format";
 
 const PAGE_SIZE = 6;
 
@@ -94,7 +95,11 @@ export default function AkunAdmin() {
       const baru = await tambahAdmin(data);
       setAdminList(await getAdminList());
       setShowTambah(false);
-      showToast(`Akun admin "${baru.name}" berhasil ditambahkan.`);
+      showToast(
+        baru.emailTerkirim
+          ? `Akun admin "${baru.name}" ditambahkan & undangan email terkirim.`
+          : `Akun admin "${baru.name}" berhasil ditambahkan.`
+      );
     } catch (err) {
       console.error(err);
       showToast(err.message || "Gagal menambahkan admin.", "error");
@@ -198,13 +203,16 @@ export default function AkunAdmin() {
         <div className="flex-1 min-w-0 w-full bg-white border border-line rounded-2xl shadow-card overflow-hidden flex flex-col justify-between">
           {/* Header Card & Filter Bar */}
           <div className="p-5 border-b border-line space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="space-y-1">
               <div className="flex items-center gap-2.5">
                 <h2 className="text-card font-bold text-ink">Daftar Admin</h2>
                 <span className="text-caption font-semibold px-2.5 py-0.5 rounded-full bg-surface text-muted border border-line">
                   {adminList.length} admin
                 </span>
               </div>
+              <p className="text-caption text-muted">
+                Seluruh admin memiliki hak akses yang sama dan hanya dapat mengubah profilnya sendiri.
+              </p>
             </div>
 
             {/* Form Pencarian */}
@@ -236,7 +244,7 @@ export default function AkunAdmin() {
                 <tr className="text-[11px] font-semibold tracking-wider text-muted uppercase">
                   <th className="px-6 py-3.5">Nama</th>
                   <th className="px-6 py-3.5">Email</th>
-                  <th className="px-6 py-3.5">Status</th>
+                  <th className="px-6 py-3.5">Bergabung</th>
                 </tr>
               </thead>
 
@@ -271,9 +279,6 @@ export default function AkunAdmin() {
                                 </span>
                               )}
                             </p>
-                            <p className="text-caption text-muted truncate">
-                              {item.subtitle || "Administrator"}
-                            </p>
                           </div>
                         </div>
                       </td>
@@ -283,12 +288,9 @@ export default function AkunAdmin() {
                         <span className="truncate block max-w-xs">{item.email}</span>
                       </td>
 
-                      {/* Kolom Status */}
-                      <td className="px-6 py-4">
-                        <span className="inline-flex items-center gap-1.5 text-caption font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                          Aktif
-                        </span>
+                      {/* Kolom Bergabung */}
+                      <td className="px-6 py-4 text-body text-muted whitespace-nowrap">
+                        {formatTanggal(item.createdAt)}
                       </td>
                     </tr>
                   );

@@ -3,23 +3,16 @@
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000/api";
 const STORAGE_KEY_TOKEN = "infosphere_token";
 const STORAGE_KEY_CURRENT = "infosphere_current_admin";
-const STORAGE_KEY_AVATAR = "infosphere_admin_avatar";
 
 class BackendUnavailableError extends Error {}
 
-function mapAdmin(row, avatar = null) {
+function mapAdmin(row) {
   return {
     id: row.id_admin,
     name: row.nama_admin,
     email: row.email,
-    subtitle: "Administrator",
-    avatar,
     createdAt: row.created_at,
   };
-}
-
-function getSavedAvatar() {
-  return localStorage.getItem(STORAGE_KEY_AVATAR) || null;
 }
 
 function saveCurrentAdmin(admin) {
@@ -53,6 +46,11 @@ async function request(path, options = {}) {
   return data;
 }
 
+export async function cekUndangan(token) {
+  const res = await request(`/auth/undangan?token=${encodeURIComponent(token)}`);
+  return res.data;
+}
+
 export async function loginAdmin({ email, password }) {
   const res = await request("/auth/login", {
     method: "POST",
@@ -60,7 +58,7 @@ export async function loginAdmin({ email, password }) {
   });
 
   localStorage.setItem(STORAGE_KEY_TOKEN, res.data.token);
-  const admin = mapAdmin(res.data.admin, getSavedAvatar());
+  const admin = mapAdmin(res.data.admin);
   return saveCurrentAdmin(admin);
 }
 
@@ -80,7 +78,7 @@ export async function fetchCurrentAdmin() {
 
   try {
     const res = await request("/auth/me");
-    const admin = mapAdmin(res.data, getSavedAvatar());
+    const admin = mapAdmin(res.data);
     return saveCurrentAdmin(admin);
   } catch (err) {
     if (err instanceof BackendUnavailableError || err.status === 401) {
@@ -114,27 +112,21 @@ export async function tambahAdmin({ name, email, password }) {
       password,
     }),
   });
-  return mapAdmin(res.data);
+  return {
+    ...mapAdmin(res.data),
+    emailTerkirim: Boolean(res.email_terkirim),
+  };
 }
 
-export async function updateCurrentAdmin({ name, email, avatar }) {
+export async function updateCurrentAdmin({ name }) {
   const res = await request("/admin/profil", {
     method: "PUT",
     body: JSON.stringify({
       nama_admin: name.trim(),
-      email: email.trim(),
     }),
   });
 
-  if (avatar !== undefined) {
-    if (avatar) {
-      localStorage.setItem(STORAGE_KEY_AVATAR, avatar);
-    } else {
-      localStorage.removeItem(STORAGE_KEY_AVATAR);
-    }
-  }
-
-  const admin = mapAdmin(res.data, avatar !== undefined ? avatar : getSavedAvatar());
+  const admin = mapAdmin(res.data);
   return saveCurrentAdmin(admin);
 }
 
@@ -148,12 +140,11 @@ export async function changePassword(passwordLama, passwordBaru) {
     method: "PUT",
     body: JSON.stringify({
       nama_admin: current.name,
-      email: current.email,
       password_lama: passwordLama,
       password_baru: passwordBaru,
     }),
   });
 
-  const admin = mapAdmin(res.data, getSavedAvatar());
+  const admin = mapAdmin(res.data);
   return saveCurrentAdmin(admin);
 }

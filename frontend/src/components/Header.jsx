@@ -22,7 +22,7 @@ function Header() {
     };
   }, []);
 
-  const userName = currentUser?.name || "Raka Aditya";
+  const userName = currentUser?.name || "Admin";
   const initials = userName
     .split(" ")
     .map((word) => word[0])
@@ -39,17 +39,9 @@ function Header() {
       </div>
 
       <div className="flex items-center gap-3 cursor-pointer">
-        {currentUser?.avatar ? (
-          <img
-            src={currentUser.avatar}
-            alt={userName}
-            className="w-9 h-9 rounded-full object-cover border border-primary/20"
-          />
-        ) : (
-          <span className="w-9 h-9 rounded-full bg-tint text-primary text-caption font-semibold flex items-center justify-center">
-            {initials}
-          </span>
-        )}
+        <span className="w-9 h-9 rounded-full bg-tint text-primary text-caption font-semibold flex items-center justify-center">
+          {initials}
+        </span>
         <div className="flex items-center gap-1.5">
           <span className="text-body font-medium text-ink">{userName}</span>
           <ChevronDown size={14} className="text-muted" />
