@@ -1,7 +1,9 @@
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
+import jwt from 'jsonwebtoken'
 import pool from '../config/database.js'
 import { verifyToken } from '../middleware/auth.js'
+import { kirimUndanganAdmin } from '../utils/email.js'
 
 const router = Router()
 
@@ -53,26 +55,47 @@ router.post('/admin', verifyToken, async (req, res) => {
     }
 
     const [rows] = await pool.query(`SELECT ${KOLOM} FROM admin WHERE id_admin = ?`, [hasil.insertId])
-    res.status(201).json({ pesan: 'Akun admin berhasil ditambahkan.', data: rows[0] })
+
+    const inviteToken = jwt.sign(
+      { id_admin: rows[0].id_admin, email: rows[0].email, tipe: 'undangan_admin' },
+      process.env.JWT_SECRET,
+      { expiresIn: '3d' }
+    )
+
+    let emailTerkirim = false
+    try {
+      const infoEmail = await kirimUndanganAdmin({
+        nama_admin: nama,
+        email: emailBersih,
+        password,
+        inviteToken,
+      })
+      emailTerkirim = infoEmail.terkirim
+    } catch (emailErr) {
+      console.error('Gagal mengirim email undangan admin:', emailErr.message)
+    }
+
+    res.status(201).json({
+      pesan: emailTerkirim
+        ? 'Akun admin berhasil ditambahkan dan undangan email telah dikirim.'
+        : 'Akun admin berhasil ditambahkan.',
+      email_terkirim: emailTerkirim,
+      data: rows[0],
+    })
   } catch (err) {
     console.error(err)
     res.status(500).json({ pesan: 'Gagal menambahkan akun admin.' })
   }
 })
 
-// Edit akun admin sendiri berdasarkan id_admin dari token
+// Edit akun admin sendiri berdasarkan id_admin dari token (hanya nama dan opsional password)
 router.put('/admin/profil', verifyToken, async (req, res) => {
   try {
-    const { nama_admin, email, password_lama, password_baru } = req.body || {}
+    const { nama_admin, password_lama, password_baru } = req.body || {}
     const nama = typeof nama_admin === 'string' ? nama_admin.trim() : ''
-    const emailBersih = typeof email === 'string' ? email.trim().toLowerCase() : ''
 
-    if (!nama || !emailBersih) {
-      return res.status(400).json({ pesan: 'Nama dan email wajib diisi.' })
-    }
-
-    if (!EMAIL_REGEX.test(emailBersih)) {
-      return res.status(400).json({ pesan: 'Format email tidak valid.' })
+    if (!nama) {
+      return res.status(400).json({ pesan: 'Nama wajib diisi.' })
     }
 
     const [existingRows] = await pool.query(
@@ -98,23 +121,16 @@ router.put('/admin/profil', verifyToken, async (req, res) => {
       passwordHash = await bcrypt.hash(password_baru, 10)
     }
 
-    try {
-      if (passwordHash) {
-        await pool.query(
-          'UPDATE admin SET nama_admin = ?, email = ?, password = ? WHERE id_admin = ?',
-          [nama, emailBersih, passwordHash, req.admin.id_admin]
-        )
-      } else {
-        await pool.query(
-          'UPDATE admin SET nama_admin = ?, email = ? WHERE id_admin = ?',
-          [nama, emailBersih, req.admin.id_admin]
-        )
-      }
-    } catch (err) {
-      if (err.code === 'ER_DUP_ENTRY') {
-        return res.status(409).json({ pesan: 'Email sudah digunakan.' })
-      }
-      throw err
+    if (passwordHash) {
+      await pool.query(
+        'UPDATE admin SET nama_admin = ?, password = ? WHERE id_admin = ?',
+        [nama, passwordHash, req.admin.id_admin]
+      )
+    } else {
+      await pool.query(
+        'UPDATE admin SET nama_admin = ? WHERE id_admin = ?',
+        [nama, req.admin.id_admin]
+      )
     }
 
     const [rows] = await pool.query(`SELECT ${KOLOM} FROM admin WHERE id_admin = ?`, [req.admin.id_admin])
