@@ -67,7 +67,7 @@ export default function Perangkat() {
   // kalau service melempar error (nama/IP kembar), modal yang menampilkannya
   async function handleSimpan({ nama, ip }) {
     if (dipilih) {
-      await ubahNamaTv(dipilih.id, nama)
+      await ubahNamaTv(dipilih.id, nama, ip)
     } else {
       await tambahTv({ nama, ip })
     }
