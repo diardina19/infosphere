@@ -1,89 +1,111 @@
-let data = [
-  { id: 1, nama: 'Promo Q4 Nasional', itemIds: [], tayang: false, jumlahTv: 0, diperbarui: '2026-09-30T13:45:00' },
-  { id: 2, nama: 'Informasi Layanan Publik', itemIds: [], tayang: false, jumlahTv: 0, diperbarui: '2026-09-30T11:20:00' },
-  { id: 3, nama: 'Materi Internal Cabang', itemIds: [], tayang: false, jumlahTv: 0, diperbarui: '2026-09-28T09:32:00' },
-  { id: 4, nama: 'Program Akhir Pekan', itemIds: [], tayang: false, jumlahTv: 0, diperbarui: '2026-09-27T14:55:00' },
-  { id: 5, nama: 'Edukasi Keselamatan', itemIds: [], tayang: false, jumlahTv: 0, diperbarui: '2026-09-24T10:10:00' },
-] 
-let nextId = 6
+import { request } from './api'
+import { formatDurasi } from '../utils/format'
 
-function sekarang() {
-  return new Date().toISOString()
+// Playlist mana yang sedang tayang dan berapa TV yang dipakai
+async function ambilSesiAktif() {
+  const { data } = await request('/playback/aktif')
+  const peta = new Map()
+
+  for (const sesi of data) {
+    const lama = peta.get(sesi.id_playlist) || { jumlahTv: 0 }
+    peta.set(sesi.id_playlist, { jumlahTv: lama.jumlahTv + sesi.tv.length })
+  }
+  return peta
 }
 
+function petakanKonten(k) {
+  return {
+    id: k.id_konten,
+    judul: k.judul_konten,
+    detik: Number(k.durasi),
+    durasi: formatDurasi(k.durasi),
+  }
+}
+
+// Daftar semua playlist (ringkas, tanpa isi konten)
 export async function getPlaylist() {
-  return [...data]
+  const [daftar, aktif] = await Promise.all([request('/playlist'), ambilSesiAktif()])
+
+  return daftar.data.map((p) => ({
+    id: p.id_playlist,
+    nama: p.nama_playlist,
+    deskripsi: p.deskripsi,
+    jumlahKonten: Number(p.jumlah_konten) || 0,
+    totalDetik: Number(p.total_durasi) || 0,
+    diperbarui: p.updated_at,
+    tayang: aktif.has(p.id_playlist),
+    jumlahTv: aktif.get(p.id_playlist)?.jumlahTv || 0,
+  }))
 }
 
+// Detail satu playlist beserta isi kontennya (berurutan). Null jika tidak ada.
 export async function getPlaylistById(id) {
-  return data.find((p) => p.id === id) || null
+  try {
+    const [detail, aktif] = await Promise.all([request(`/playlist/${id}`), ambilSesiAktif()])
+    const p = detail.data
+    const konten = p.konten.map(petakanKonten)
+
+    return {
+      id: p.id_playlist,
+      nama: p.nama_playlist,
+      deskripsi: p.deskripsi,
+      diperbarui: p.updated_at,
+      konten,
+      itemIds: konten.map((k) => k.id),
+      jumlahKonten: konten.length,
+      totalDetik: konten.reduce((jumlah, k) => jumlah + k.detik, 0),
+      tayang: aktif.has(p.id_playlist),
+      jumlahTv: aktif.get(p.id_playlist)?.jumlahTv || 0,
+    }
+  } catch (err) {
+    if (err.status === 404) return null
+    throw err
+  }
 }
 
 export async function buatPlaylist(nama) {
-  const baru = { id: nextId++, nama, itemIds: [], tayang: false, jumlahTv: 0, diperbarui: sekarang() }
-  data = [baru, ...data]
-  return baru
+  const { data } = await request('/playlist', {
+    method: 'POST',
+    body: { nama_playlist: nama },
+  })
+  return { id: data.id_playlist, nama: data.nama_playlist }
 }
 
+// Deskripsi lama dibawa agar tidak terhapus saat nama diubah
 export async function ubahNama(id, nama) {
-  data = data.map((p) => (p.id === id ? { ...p, nama, diperbarui: sekarang() } : p))
+  const { data } = await request(`/playlist/${id}`)
+  await request(`/playlist/${id}`, {
+    method: 'PUT',
+    body: { nama_playlist: nama, deskripsi: data.deskripsi },
+  })
 }
 
 export async function hapusPlaylist(id) {
-  data = data.filter((p) => p.id !== id)
+  await request(`/playlist/${id}`, { method: 'DELETE' })
 }
 
-// tambah beberapa konten ke akhir playlist (yang sudah ada dilewati)
+// Tambah beberapa konten ke akhir playlist, sesuai urutan pilihan
 export async function tambahItem(id, kontenIds) {
-  data = data.map((p) => {
-    if (p.id !== id) return p
-    const baru = kontenIds.filter((k) => !p.itemIds.includes(k))
-    return { ...p, itemIds: [...p.itemIds, ...baru], diperbarui: sekarang() }
-  })
+  const gagal = []
+
+  for (const idKonten of kontenIds) {
+    try {
+      await request(`/playlist/${id}/konten`, {
+        method: 'POST',
+        body: { id_konten: idKonten },
+      })
+    } catch (err) {
+      gagal.push(err.message)
+    }
+  }
+
+  if (gagal.length > 0) {
+    throw new Error(
+      `${gagal.length} konten gagal ditambahkan: ${[...new Set(gagal)].join('; ')}`
+    )
+  }
 }
 
 export async function hapusItem(id, kontenId) {
-  data = data.map((p) =>
-    p.id === id
-      ? { ...p, itemIds: p.itemIds.filter((k) => k !== kontenId), diperbarui: sekarang() }
-      : p
-  )
-}
-
-// arah: -1 = naik, 1 = turun
-export async function geserItem(id, kontenId, arah) {
-  data = data.map((p) => {
-    if (p.id !== id) return p
-    const urutan = [...p.itemIds]
-    const i = urutan.indexOf(kontenId)
-    const j = i + arah
-    if (i === -1 || j < 0 || j >= urutan.length) return p
-    const sementara = urutan[i]
-    urutan[i] = urutan[j]
-    urutan[j] = sementara
-    return { ...p, itemIds: urutan, diperbarui: sekarang() }
-  })
-}
-
-// playlist mana saja yang memakai konten ini
-export async function getPemakaiKonten(kontenId) {
-  return data.filter((p) => p.itemIds.includes(kontenId))
-}
-
-// dipanggil saat konten dihapus
-export async function hapusKontenDariSemuaPlaylist(kontenId) {
-  data = data.map((p) =>
-    p.itemIds.includes(kontenId)
-      ? { ...p, itemIds: p.itemIds.filter((k) => k !== kontenId), diperbarui: sekarang() }
-      : p
-  )
-}
-
-// tandai satu playlist sebagai tayang (id null = tidak ada yang tayang)
-export async function setTayang(id, jumlahTv = 0) {
-  data = data.map((p) => ({
-    ...p,
-    tayang: p.id === id,
-    jumlahTv: p.id === id ? jumlahTv : 0,
-  }))
+  await request(`/playlist/${id}/konten/${kontenId}`, { method: 'DELETE' })
 }

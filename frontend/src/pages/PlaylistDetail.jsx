@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Plus, Pencil, ArrowUp, ArrowDown, X, Film } from 'lucide-react'
+import { ArrowLeft, Plus, Pencil, X, Film } from 'lucide-react'
 import StatusBadge from '../components/StatusBadge'
 import PlaylistModal from '../components/PlaylistModal'
 import PilihKontenModal from '../components/PilihKontenModal'
-import { getPlaylistById, ubahNama, tambahItem, hapusItem, geserItem } from '../services/playlistService'
+import { getPlaylistById, ubahNama, tambahItem, hapusItem } from '../services/playlistService'
 import { getKonten } from '../services/kontenService'
-import { detikDariDurasi, formatDurasi, statusPlaylist } from '../utils/format'
+import { formatDurasi, statusPlaylist } from '../utils/format'
 
 export default function PlaylistDetail() {
   const { id } = useParams()
@@ -17,11 +17,18 @@ export default function PlaylistDetail() {
   const [daftarKonten, setDaftarKonten] = useState([])
   const [modalNama, setModalNama] = useState(false)
   const [modalPilih, setModalPilih] = useState(false)
+  const [pesanError, setPesanError] = useState('')
 
   async function muat() {
-    const [p, k] = await Promise.all([getPlaylistById(playlistId), getKonten()])
-    setPlaylist(p)
-    setDaftarKonten(k)
+    try {
+      const [p, k] = await Promise.all([getPlaylistById(playlistId), getKonten()])
+      setPlaylist(p)
+      setDaftarKonten(k)
+      setPesanError('')
+    } catch (err) {
+      setPesanError(err.message)
+      setPlaylist((lama) => (lama === undefined ? null : lama))
+    }
   }
 
   useEffect(() => {
@@ -33,7 +40,7 @@ export default function PlaylistDetail() {
   if (playlist === null) {
     return (
       <div className="space-y-3">
-        <p className="text-[#66727E]">Playlist tidak ditemukan.</p>
+        <p className="text-[#66727E]">{pesanError || 'Playlist tidak ditemukan.'}</p>
         <button onClick={() => navigate('/playlist')} className="text-sm font-semibold text-[#003B70]">
           Kembali ke daftar playlist
         </button>
@@ -41,32 +48,33 @@ export default function PlaylistDetail() {
     )
   }
 
-  const kontenById = Object.fromEntries(daftarKonten.map((k) => [k.id, k]))
-  const isi = playlist.itemIds.map((kid) => kontenById[kid]).filter(Boolean)
-  const totalDetik = isi.reduce((jumlah, k) => jumlah + detikDariDurasi(k.durasi), 0)
+  const isi = playlist.konten
   const kontenTersedia = daftarKonten.filter((k) => !playlist.itemIds.includes(k.id))
   const terkunci = playlist.tayang
 
+  // Error dari tiga fungsi berikut dilempar agar tampil di dalam modal
   async function handleUbahNama(nama) {
     await ubahNama(playlistId, nama)
     setModalNama(false)
-    muat()
+    await muat()
   }
 
   async function handleTambah(ids) {
-    await tambahItem(playlistId, ids)
+    try {
+      await tambahItem(playlistId, ids)
+    } finally {
+      await muat()
+    }
     setModalPilih(false)
-    muat()
   }
 
   async function handleHapusItem(kontenId) {
-    await hapusItem(playlistId, kontenId)
-    muat()
-  }
-
-  async function handleGeser(kontenId, arah) {
-    await geserItem(playlistId, kontenId, arah)
-    muat()
+    try {
+      await hapusItem(playlistId, kontenId)
+      await muat()
+    } catch (err) {
+      setPesanError(err.message)
+    }
   }
 
   return (
@@ -85,7 +93,7 @@ export default function PlaylistDetail() {
             <StatusBadge status={statusPlaylist(playlist)} />
           </div>
           <p className="mt-1 text-sm text-[#66727E]">
-            {isi.length} konten · total durasi {formatDurasi(totalDetik)}
+            {isi.length} konten · total durasi {formatDurasi(playlist.totalDetik)}
           </p>
         </div>
         <div className="flex gap-2">
@@ -104,6 +112,12 @@ export default function PlaylistDetail() {
           </button>
         </div>
       </div>
+
+      {pesanError && (
+        <p className="rounded-md border border-[#C94C4C]/30 bg-[#C94C4C]/10 px-4 py-2 text-sm text-[#C94C4C]">
+          {pesanError}
+        </p>
+      )}
 
       {terkunci && (
         <div className="rounded-md bg-[#D99A2B]/10 px-4 py-3 text-sm text-[#17212B]">
@@ -130,31 +144,12 @@ export default function PlaylistDetail() {
                     <div className="flex h-10 w-16 items-center justify-center rounded bg-[#D9E1E8] text-[#66727E]">
                       <Film size={18} />
                     </div>
-                    <div>
-                      <p className="font-medium text-[#17212B]">{k.judul}</p>
-                      <p className="text-xs text-[#66727E]">{k.kategori}</p>
-                    </div>
+                    <p className="font-medium text-[#17212B]">{k.judul}</p>
                   </div>
                 </td>
                 <td className="px-4 py-3 text-[#66727E]">{k.durasi}</td>
                 <td className="px-4 py-3">
                   <div className="flex justify-end gap-2">
-                    <button
-                      onClick={() => handleGeser(k.id, -1)}
-                      disabled={terkunci || i === 0}
-                      aria-label="Naikkan"
-                      className="rounded border border-[#D9E1E8] p-1.5 text-[#66727E] hover:bg-[#F5F7F9] disabled:opacity-40"
-                    >
-                      <ArrowUp size={14} />
-                    </button>
-                    <button
-                      onClick={() => handleGeser(k.id, 1)}
-                      disabled={terkunci || i === isi.length - 1}
-                      aria-label="Turunkan"
-                      className="rounded border border-[#D9E1E8] p-1.5 text-[#66727E] hover:bg-[#F5F7F9] disabled:opacity-40"
-                    >
-                      <ArrowDown size={14} />
-                    </button>
                     <button
                       onClick={() => handleHapusItem(k.id)}
                       disabled={terkunci}
