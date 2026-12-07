@@ -1,19 +1,40 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
 import AuthBanner from "../components/AuthBanner";
-import { loginAdmin } from "../services/adminService";
+import { loginAdmin, cekUndangan } from "../services/adminService";
 
 function Login() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const inviteToken = searchParams.get("invite");
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [inviteInfo, setInviteInfo] = useState("");
+  const [inviteExpired, setInviteExpired] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    if (!inviteToken) return;
+
+    cekUndangan(inviteToken)
+      .then((data) => {
+        setEmail(data.email || "");
+        setInviteInfo(`Undangan untuk ${data.nama_admin} aktif. Masukkan password dari email untuk masuk.`);
+        setInviteExpired(false);
+      })
+      .catch((err) => {
+        setError(err.message || "Link undangan sudah tidak berlaku.");
+        setInviteExpired(true);
+      });
+  }, [inviteToken]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (inviteExpired) return;
     setError("");
 
     if (!email.trim()) {
@@ -56,6 +77,13 @@ function Login() {
                 Silakan masukkan detail akun Anda untuk mengakses portal streaming.
               </p>
             </div>
+
+            {/* Alert Undangan Aktif */}
+            {inviteInfo && !error && (
+              <div className="mb-5 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-body">
+                {inviteInfo}
+              </div>
+            )}
 
             {/* Alert Error */}
             {error && (

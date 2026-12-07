@@ -60,6 +60,22 @@ export function formatWaktu(waktu) {
   });
 }
 
+export function formatTanggal(waktu) {
+  if (!waktu) return "-";
+
+  const tanggal = new Date(waktu);
+
+  if (Number.isNaN(tanggal.getTime())) {
+    return String(waktu);
+  }
+
+  return tanggal.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
 export function statusPlaylist(playlist) {
   if (playlist?.tayang) return "tayang";
   const jumlah = playlist?.jumlahKonten ?? playlist?.itemIds?.length ?? 0;
