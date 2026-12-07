@@ -1,73 +1,124 @@
+import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
-import { durasiSiaran } from '../services/riwayatService'
-import { detikDariDurasi, formatDurasi, formatWaktu } from '../utils/format'
+import HasilBadge from './HasilBadge'
+import { getDetailRiwayat } from '../services/riwayatService'
+import { formatDurasi, formatWaktu } from '../utils/format'
 
-export default function RiwayatDetailModal({ riwayat, labelHasil, onClose }) {
-  const satuPutaran = riwayat.konten.reduce((jumlah, k) => jumlah + detikDariDurasi(k.durasi), 0)
+const LABEL_KEJADIAN = {
+  play: 'Siaran dimulai',
+  stop: 'Siaran dihentikan',
+  disconnect: 'TV terputus',
+  reconnect: 'TV tersambung kembali',
+  sync: 'Sinkronisasi',
+  error: 'Terjadi error',
+}
 
-  const info = [
-    ['Playlist', riwayat.playlistNama],
-    ['Hasil', labelHasil],
-    ['Mulai', formatWaktu(riwayat.mulai)],
-    ['Selesai', riwayat.selesai ? formatWaktu(riwayat.selesai) : 'Masih berjalan'],
-    ['Durasi tayang', formatDurasi(durasiSiaran(riwayat))],
-    ['Satu putaran playlist', formatDurasi(satuPutaran)],
-  ]
+export default function RiwayatDetailModal({ idPlayback, onClose }) {
+  const [detail, setDetail] = useState(null)
+  const [pesanError, setPesanError] = useState('')
+
+  useEffect(() => {
+    let batal = false
+
+    getDetailRiwayat(idPlayback)
+      .then((data) => {
+        if (!batal) setDetail(data)
+      })
+      .catch((err) => {
+        if (!batal) setPesanError(err.message)
+      })
+
+    return () => {
+      batal = true
+    }
+  }, [idPlayback])
+
+  const info = detail
+    ? [
+        ['Playlist', detail.playlistNama],
+        ['Dijalankan oleh', detail.admin ?? '-'],
+        ['Mulai', formatWaktu(detail.mulai)],
+        ['Selesai', detail.selesai ? formatWaktu(detail.selesai) : 'Masih berjalan'],
+        ['Durasi tayang', formatDurasi(detail.detik)],
+      ]
+    : []
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
       <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-lg bg-white p-6">
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-card font-semibold text-ink">Detail siaran</h3>
+          <div className="flex items-center gap-3">
+            <h3 className="text-card font-semibold text-ink">Detail siaran</h3>
+            {detail && <HasilBadge hasil={detail.status} />}
+          </div>
           <button type="button" onClick={onClose} aria-label="Tutup" className="text-muted hover:text-ink">
             <X size={18} />
           </button>
         </div>
 
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-3">
-          {info.map(([label, nilai]) => (
-            <div key={label}>
-              <dt className="text-caption text-muted">{label}</dt>
-              <dd className="text-body font-medium text-ink">{nilai}</dd>
-            </div>
-          ))}
-        </dl>
+        {pesanError && <p className="text-body text-danger">{pesanError}</p>}
+        {!detail && !pesanError && <p className="text-body text-muted">Memuat data...</p>}
 
-        <div className="mt-5">
-          <p className="mb-2 text-body font-semibold text-ink">
-            TV yang menayangkan ({riwayat.tv.length})
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {riwayat.tv.map((nama) => (
-              <span key={nama} className="rounded-full bg-tint px-2.5 py-0.5 text-caption font-medium text-primary">
-                {nama}
-              </span>
-            ))}
-          </div>
-        </div>
+        {detail && (
+          <>
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-3">
+              {info.map(([label, nilai]) => (
+                <div key={label}>
+                  <dt className="text-caption text-muted">{label}</dt>
+                  <dd className="text-body font-medium text-ink">{nilai}</dd>
+                </div>
+              ))}
+            </dl>
 
-        <div className="mt-5">
-          <p className="mb-2 text-body font-semibold text-ink">
-            Konten (urutan putar, berulang)
-          </p>
-          <div className="overflow-hidden rounded-lg border border-line">
-            {riwayat.konten.map((k, i) => (
-              <div
-                key={i}
-                className="flex items-center gap-3 border-b border-line px-3 py-2 last:border-b-0"
-              >
-                <span className="flex h-6 w-6 items-center justify-center rounded bg-surface text-caption font-semibold text-muted">
-                  {i + 1}
-                </span>
-                <span className="flex-1 text-body text-ink">{k.judul}</span>
-                <span className="text-body text-muted">{k.durasi}</span>
+            <div className="mt-5">
+              <p className="mb-2 text-body font-semibold text-ink">
+                TV yang menayangkan ({detail.tv.length})
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {detail.tv.map((t) => (
+                  <span
+                    key={t.id}
+                    className={`rounded-full px-2.5 py-0.5 text-caption font-medium ${
+                      t.terputus > 0 ? 'bg-danger/10 text-danger' : 'bg-tint text-primary'
+                    }`}
+                  >
+                    {t.nama}
+                    {t.terputus > 0 && ` · terputus ${t.terputus}x`}
+                  </span>
+                ))}
+                {detail.tv.length === 0 && (
+                  <p className="text-body text-muted">Data TV tidak tersedia.</p>
+                )}
               </div>
-            ))}
-            {riwayat.konten.length === 0 && (
-              <p className="px-3 py-4 text-center text-body text-muted">Tidak ada konten.</p>
-            )}
-          </div>
-        </div>
+            </div>
+
+            <div className="mt-5">
+              <p className="mb-2 text-body font-semibold text-ink">Kronologi</p>
+              <div className="overflow-hidden rounded-lg border border-line">
+                {detail.kejadian.map((k) => (
+                  <div
+                    key={k.id}
+                    className="flex items-start justify-between gap-3 border-b border-line px-3 py-2 last:border-b-0"
+                  >
+                    <div>
+                      <p className="text-body text-ink">
+                        {LABEL_KEJADIAN[k.jenis] ?? k.jenis}
+                        {k.namaTv && <span className="text-muted"> · {k.namaTv}</span>}
+                      </p>
+                      {k.konten && (
+                        <p className="text-caption text-muted">Konten: {k.konten}</p>
+                      )}
+                    </div>
+                    <span className="shrink-0 text-caption text-muted">{formatWaktu(k.waktu)}</span>
+                  </div>
+                ))}
+                {detail.kejadian.length === 0 && (
+                  <p className="px-3 py-4 text-center text-body text-muted">Belum ada kejadian.</p>
+                )}
+              </div>
+            </div>
+          </>
+        )}
 
         <div className="mt-5 flex justify-end">
           <button
