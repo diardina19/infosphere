@@ -8,10 +8,14 @@ import {
   ArrowRight,
   ArrowLeft,
   CheckCircle2,
-  KeyRound,
   RotateCcw,
 } from "lucide-react";
 import AuthBanner from "../components/AuthBanner";
+import {
+  kirimOtpLupaSandi,
+  verifikasiOtpLupaSandi,
+  resetSandiDenganOtp,
+} from "../services/adminService";
 
 function LupaKataSandi() {
   const navigate = useNavigate();
@@ -20,6 +24,7 @@ function LupaKataSandi() {
   const [step, setStep] = useState(1);
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
+  const [resetToken, setResetToken] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -27,7 +32,6 @@ function LupaKataSandi() {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [timer, setTimer] = useState(60);
-  const [mockOtp, setMockOtp] = useState("749201");
 
   const inputRefs = useRef([]);
 
@@ -43,7 +47,7 @@ function LupaKataSandi() {
   }, [step, timer]);
 
   // Handler Langkah 1: Kirim OTP ke Email
-  const handleSendOtp = (e) => {
+  const handleSendOtp = async (e) => {
     e.preventDefault();
     setError("");
 
@@ -58,14 +62,16 @@ function LupaKataSandi() {
     }
 
     setIsLoading(true);
-
-    // Simulasi pengiriman kode OTP ke Gmail (Frontend Mock)
-    setTimeout(() => {
-      setIsLoading(false);
-      setMockOtp("749201");
+    try {
+      await kirimOtpLupaSandi(email);
+      setOtp(["", "", "", "", "", ""]);
       setTimer(60);
       setStep(2);
-    }, 600);
+    } catch (err) {
+      setError(err.message || "Gagal mengirim kode OTP.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   // Handler input digit OTP
@@ -104,7 +110,7 @@ function LupaKataSandi() {
   };
 
   // Handler Langkah 2: Verifikasi Kode OTP
-  const handleVerifyOtp = (e) => {
+  const handleVerifyOtp = async (e) => {
     e.preventDefault();
     setError("");
 
@@ -114,36 +120,38 @@ function LupaKataSandi() {
       return;
     }
 
-    // Untuk simulasi frontend: menerima mockOtp ('749201') atau '123456'
-    if (fullOtp !== mockOtp && fullOtp !== "123456") {
-      setError("Kode OTP salah. Cek tips demo di bawah atau masukkan kode 749201.");
-      return;
-    }
-
     setIsLoading(true);
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      const token = await verifikasiOtpLupaSandi({ email, otp: fullOtp });
+      setResetToken(token);
       setStep(3);
-    }, 500);
+    } catch (err) {
+      setError(err.message || "Kode OTP tidak valid.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   // Kirim ulang OTP
-  const handleResendOtp = () => {
+  const handleResendOtp = async () => {
     if (timer > 0) return;
     setIsLoading(true);
     setError("");
 
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      await kirimOtpLupaSandi(email);
       setTimer(60);
       setOtp(["", "", "", "", "", ""]);
-      setMockOtp("749201");
       inputRefs.current[0]?.focus();
-    }, 400);
+    } catch (err) {
+      setError(err.message || "Gagal mengirim ulang kode OTP.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   // Handler Langkah 3: Simpan Sandi Baru
-  const handleResetPassword = (e) => {
+  const handleResetPassword = async (e) => {
     e.preventDefault();
     setError("");
 
@@ -163,12 +171,14 @@ function LupaKataSandi() {
     }
 
     setIsLoading(true);
-
-    // Simulasi penyimpanan kata sandi baru (Frontend Mock)
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      await resetSandiDenganOtp({ resetToken, passwordBaru: newPassword });
       setStep(4);
-    }, 600);
+    } catch (err) {
+      setError(err.message || "Gagal memperbarui kata sandi.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -314,16 +324,6 @@ function LupaKataSandi() {
                   </p>
                 </div>
 
-                {/* Banner Tips Demo OTP */}
-                <div className="mb-5 p-3 rounded-lg bg-tint border border-accent/20 text-caption text-primary flex items-start gap-2">
-                  <KeyRound size={16} className="shrink-0 mt-0.5" />
-                  <div>
-                    <span className="font-semibold">Simulasi Demo Frontend:</span>
-                    <br />
-                    Gunakan kode OTP <strong className="font-mono text-ink text-body bg-white px-1.5 py-0.5 rounded border border-line">{mockOtp}</strong> atau <strong className="font-mono text-ink text-body bg-white px-1.5 py-0.5 rounded border border-line">123456</strong>.
-                  </div>
-                </div>
-
                 <form onSubmit={handleVerifyOtp} className="space-y-5">
                   <div>
                     <label className="block text-body font-medium text-ink mb-2">
@@ -339,7 +339,7 @@ function LupaKataSandi() {
                           maxLength={1}
                           value={digit}
                           onChange={(e) => handleOtpChange(e.target.value, idx)}
-                          onKeyDown={(e) => handleOtpKeyDown(e.target.value, idx)}
+                          onKeyDown={(e) => handleOtpKeyDown(e, idx)}
                           className="w-11 h-12 text-center text-section font-bold font-mono rounded-lg border border-line bg-white text-ink focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition"
                         />
                       ))}

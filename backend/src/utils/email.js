@@ -82,3 +82,50 @@ export async function kirimUndanganAdmin({ nama_admin, email, password, inviteTo
 
   return { terkirim: true }
 }
+
+export async function kirimOtpResetPassword({ nama_admin, email, otp }) {
+  const transporter = buatTransporter()
+  if (!transporter) {
+    console.warn('SMTP belum dikonfigurasi. Kode OTP tidak dapat dikirim.')
+    return { terkirim: false, alasan: 'SMTP belum dikonfigurasi.' }
+  }
+
+  const pengirim = process.env.SMTP_FROM || `InfoSphere <${process.env.SMTP_USER}>`
+
+  const teks = [
+    `Halo ${nama_admin},`,
+    '',
+    'Kami menerima permintaan untuk mengatur ulang kata sandi akun Admin InfoSphere Anda.',
+    '',
+    `Kode OTP Anda: ${otp}`,
+    '',
+    'Kode ini berlaku selama 10 menit. Jangan bagikan kode ini kepada siapa pun.',
+    'Jika Anda tidak meminta reset kata sandi, abaikan email ini.',
+    '',
+    'Terima kasih,',
+    'Tim InfoSphere',
+  ].join('\n')
+
+  const html = `
+    <div style="font-family: Arial, sans-serif; color: #1e293b; line-height: 1.6; max-width: 520px;">
+      <h2 style="color: #003566; margin-bottom: 8px;">Kode OTP Reset Kata Sandi</h2>
+      <p>Halo <strong>${escapeHtml(nama_admin)}</strong>,</p>
+      <p>Kami menerima permintaan untuk mengatur ulang kata sandi akun Admin <strong>InfoSphere</strong> Anda. Masukkan kode OTP berikut:</p>
+      <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin: 16px 0; text-align: center;">
+        <span style="font-size: 28px; font-weight: bold; letter-spacing: 6px; color: #003566; font-family: monospace;">${escapeHtml(otp)}</span>
+      </div>
+      <p style="font-size: 13px; color: #b45309; margin-bottom: 6px;">Kode ini berlaku selama <strong>10 menit</strong>. Jangan bagikan kepada siapa pun.</p>
+      <p style="font-size: 13px; color: #64748b;">Jika Anda tidak merasa meminta reset kata sandi, silakan abaikan email ini.</p>
+    </div>
+  `
+
+  await transporter.sendMail({
+    from: pengirim,
+    to: email,
+    subject: 'Kode OTP Reset Kata Sandi InfoSphere',
+    text: teks,
+    html,
+  })
+
+  return { terkirim: true }
+}
