@@ -1,42 +1,82 @@
-let data = [
-  { id: 1, nama: 'TV-KANTIN-01', ip: '192.168.1.101', online: true },
-  { id: 2, nama: 'TV-KANTIN-02', ip: '192.168.1.102', online: true },
-  { id: 3, nama: 'TV-KANTIN-03', ip: '192.168.1.103', online: true },
-  { id: 4, nama: 'TV-KANTIN-04', ip: '192.168.1.104', online: true },
-  { id: 5, nama: 'TV-KANTIN-05', ip: '192.168.1.105', online: true },
-  { id: 6, nama: 'TV-KANTIN-06', ip: '192.168.1.106', online: true },
-  { id: 7, nama: 'TV-KANTIN-07', ip: '192.168.1.107', online: false },
-  { id: 8, nama: 'TV-KANTIN-08', ip: '192.168.1.108', online: false },
-]
-let nextId = 9
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
+const STORAGE_KEY_TOKEN = 'infosphere_token'
 
-function cekDuplikat(nama, ip, kecualiId = null) {
-  const lain = data.filter((t) => t.id !== kecualiId)
-  if (lain.some((t) => t.nama.toLowerCase() === nama.toLowerCase())) {
-    throw new Error('Nama perangkat sudah dipakai.')
+class BackendUnavailableError extends Error {}
+
+function mapTv(row) {
+  return {
+    id: row.id_tv,
+    kode: row.kode_tv,
+    nama: row.nama_tv,
+    ip: row.ip_address || '',
+    online: row.status_koneksi === 'online',
   }
-  if (ip && lain.some((t) => t.ip === ip)) {
-    throw new Error('Alamat IP sudah terdaftar.')
+}
+
+async function request(path, options = {}) {
+  const token = localStorage.getItem(STORAGE_KEY_TOKEN)
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...options.headers,
   }
+
+  let res
+  try {
+    res = await fetch(`${API_URL}${path}`, { ...options, headers })
+  } catch {
+    throw new BackendUnavailableError('Server backend belum aktif.')
+  }
+
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    const err = new Error(data.pesan || 'Terjadi kesalahan pada server.')
+    err.status = res.status
+    throw err
+  }
+
+  return data
 }
 
 export async function getTv() {
-  return [...data]
+  const token = localStorage.getItem(STORAGE_KEY_TOKEN)
+  if (!token) return []
+
+  try {
+    const res = await request('/tv')
+    return (res.data || []).map(mapTv)
+  } catch (err) {
+    if (err instanceof BackendUnavailableError || err.status === 401) {
+      return []
+    }
+    throw err
+  }
 }
 
 export async function tambahTv({ nama, ip }) {
-  cekDuplikat(nama, ip)
-  // TV baru berstatus offline sampai TV Player-nya terhubung
-  const baru = { id: nextId++, nama, ip, online: false }
-  data = [baru, ...data]
-  return baru
+  const res = await request('/tv', {
+    method: 'POST',
+    body: JSON.stringify({
+      nama_tv: nama.trim(),
+      ip_address: ip.trim(),
+    }),
+  })
+  return mapTv(res.data)
 }
 
-export async function ubahNamaTv(id, nama) {
-  cekDuplikat(nama, null, id)
-  data = data.map((t) => (t.id === id ? { ...t, nama } : t))
+export async function ubahNamaTv(id, nama, ip) {
+  const res = await request(`/tv/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      nama_tv: nama.trim(),
+      ip_address: ip.trim(),
+    }),
+  })
+  return mapTv(res.data)
 }
 
 export async function hapusTv(id) {
-  data = data.filter((t) => t.id !== id)
+  await request(`/tv/${id}`, {
+    method: 'DELETE',
+  })
 }
