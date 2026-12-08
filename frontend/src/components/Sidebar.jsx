@@ -2,6 +2,7 @@ import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { LogOut, X } from "lucide-react";
 import { menuItems } from "../layouts/menu";
+import { logoutAdmin } from "../services/adminService";
 import logoImg from "../assets/logo.png";
 
 // ─── Modal Konfirmasi Logout ──────────────────────────────────────────────────
@@ -71,7 +72,7 @@ function Sidebar() {
   const [showLogout, setShowLogout] = useState(false);
 
   const handleConfirmLogout = () => {
-    // TODO: hapus token / data login di sini sebelum pindah halaman
+    logoutAdmin();
     setShowLogout(false);
     navigate("/login");
   };
