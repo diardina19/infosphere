@@ -51,6 +51,31 @@ export async function cekUndangan(token) {
   return res.data;
 }
 
+export async function kirimOtpLupaSandi(email) {
+  return request("/auth/lupa-sandi", {
+    method: "POST",
+    body: JSON.stringify({ email: email.trim() }),
+  });
+}
+
+export async function verifikasiOtpLupaSandi({ email, otp }) {
+  const res = await request("/auth/verifikasi-otp", {
+    method: "POST",
+    body: JSON.stringify({ email: email.trim(), otp }),
+  });
+  return res.data.reset_token;
+}
+
+export async function resetSandiDenganOtp({ resetToken, passwordBaru }) {
+  return request("/auth/reset-sandi", {
+    method: "POST",
+    body: JSON.stringify({
+      reset_token: resetToken,
+      password_baru: passwordBaru,
+    }),
+  });
+}
+
 export async function loginAdmin({ email, password }) {
   const res = await request("/auth/login", {
     method: "POST",
