@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api'
+const API_URL = import.meta.env.VITE_API_URL || '/api'
 const STORAGE_KEY_TOKEN = 'infosphere_token'
 
 class BackendUnavailableError extends Error {}
