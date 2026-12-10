@@ -1,6 +1,6 @@
 // Service untuk mengelola autentikasi dan akun administrator InfoSphere melalui API backend.
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000/api";
+const API_URL = import.meta.env.VITE_API_URL || "/api";
 const STORAGE_KEY_TOKEN = "infosphere_token";
 const STORAGE_KEY_CURRENT = "infosphere_current_admin";
 
