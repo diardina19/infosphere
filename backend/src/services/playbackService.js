@@ -92,3 +92,102 @@ export async function resetStatusTv() {
     console.error('Gagal mereset status TV:', err.message)
   }
 }
+
+// Pengaturan penjaga sesi (bisa diubah lewat .env, isi 0 untuk mematikan)
+const MENIT_TERPUTUS = Number(process.env.SIARAN_TERPUTUS_MENIT ?? 10)
+const JAM_MAKSIMAL = Number(process.env.SIARAN_BATAS_JAM ?? 24)
+const WAKTU_NYALA = Date.now()
+
+// Menghentikan sesi oleh sistem (bukan admin), lalu mencatatnya di riwayat
+export async function hentikanOtomatis(idPlayback, alasan) {
+  const [daftarTv] = await pool.query(
+    'SELECT id_tv FROM tv_tujuan WHERE id_playback = ?',
+    [idPlayback]
+  )
+
+  const conn = await pool.getConnection()
+  try {
+    await conn.beginTransaction()
+
+    const [hasil] = await conn.query(
+      "UPDATE playback SET status_playback = 'berhenti', waktu_selesai = ? WHERE id_playback = ? AND status_playback = 'berjalan'",
+      [new Date(), idPlayback]
+    )
+    if (hasil.affectedRows === 0) {
+      await conn.rollback()
+      return false
+    }
+
+    for (const tv of daftarTv) {
+      await catatRiwayat(
+        { idPlayback, idTv: tv.id_tv, jenis: 'stop', keterangan: alasan },
+        conn
+      )
+    }
+
+    await conn.commit()
+  } catch (err) {
+    await conn.rollback()
+    throw err
+  } finally {
+    conn.release()
+  }
+
+  for (const tv of daftarTv) {
+    kirim(tv.id_tv, 'stop', { id_playback: Number(idPlayback) })
+  }
+  return true
+}
+
+export async function periksaSesi() {
+  // Beri waktu TV menyambung kembali setelah server menyala
+  if (Date.now() - WAKTU_NYALA < MENIT_TERPUTUS * 60000) return
+
+  const [sesi] = await pool.query(
+    "SELECT id_playback, waktu_mulai FROM playback WHERE status_playback = 'berjalan'"
+  )
+
+  for (const s of sesi) {
+    // Aturan 1: melewati batas durasi maksimal
+    if (JAM_MAKSIMAL > 0) {
+      const berjalanMs = Date.now() - new Date(s.waktu_mulai).getTime()
+      if (berjalanMs > JAM_MAKSIMAL * 3600000) {
+        await hentikanOtomatis(
+          s.id_playback,
+          `Dihentikan otomatis: melewati batas ${JAM_MAKSIMAL} jam`
+        )
+        continue
+      }
+    }
+
+    // Aturan 2: semua TV terputus cukup lama
+    if (MENIT_TERPUTUS > 0) {
+      const [tv] = await pool.query(
+        `SELECT t.id_tv, t.last_seen_at
+         FROM tv_tujuan tt
+         JOIN tv t ON t.id_tv = tt.id_tv
+         WHERE tt.id_playback = ?`,
+        [s.id_playback]
+      )
+
+      if (tv.some((t) => terhubung(t.id_tv))) continue
+
+      const terakhir = Math.max(
+        0,
+        ...tv.map((t) => (t.last_seen_at ? new Date(t.last_seen_at).getTime() : 0))
+      )
+      if (Date.now() - terakhir > MENIT_TERPUTUS * 60000) {
+        await hentikanOtomatis(
+          s.id_playback,
+          `Dihentikan otomatis: semua TV terputus lebih dari ${MENIT_TERPUTUS} menit`
+        )
+      }
+    }
+  }
+}
+
+export function mulaiPenjagaSesi() {
+  setInterval(() => {
+    periksaSesi().catch((err) => console.error('Gagal memeriksa sesi:', err.message))
+  }, 60000)
+}

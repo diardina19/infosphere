@@ -8,10 +8,12 @@ import tvRoutes from './tv.js'
 import playbackRoutes from './playback.js'
 import playerRoutes from './player.js'
 import riwayatRoutes from './riwayat.js'
+import { batasLogin } from '../middleware/batasLogin.js'
 
 const router = Router()
 
 router.use(healthRoutes)
+router.use('/auth/login', batasLogin)
 router.use(authRoutes)
 router.use(adminRoutes)
 router.use(playlistRoutes)

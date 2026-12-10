@@ -8,11 +8,13 @@ import {
   ambilSesiAktifTv,
   catatRiwayat,
   resetStatusTv,
+  mulaiPenjagaSesi,
 } from '../services/playbackService.js'
 
 const router = Router()
 
 resetStatusTv()
+mulaiPenjagaSesi()
 
 // Koneksi SSE dari player TV: /api/player/stream?kode=TV-001
 router.get('/player/stream', async (req, res) => {
