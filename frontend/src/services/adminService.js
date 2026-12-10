@@ -97,6 +97,11 @@ export function getCurrentAdmin() {
   return null;
 }
 
+export function logoutAdmin() {
+  localStorage.removeItem(STORAGE_KEY_TOKEN);
+  localStorage.removeItem(STORAGE_KEY_CURRENT);
+}
+
 export async function fetchCurrentAdmin() {
   const token = localStorage.getItem(STORAGE_KEY_TOKEN);
   if (!token) return getCurrentAdmin();
