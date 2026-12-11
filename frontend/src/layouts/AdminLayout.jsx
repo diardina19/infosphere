@@ -1,9 +1,14 @@
-import { Outlet } from "react-router-dom";
+import { Navigate, Outlet } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
 import Header from "../components/Header";
 
 // Kerangka semua halaman admin. Isi halaman tampil di <Outlet />.
 function AdminLayout() {
+  // Tanpa token, langsung ke halaman login
+  if (!localStorage.getItem("infosphere_token")) {
+    return <Navigate to="/login" replace />;
+  }
+
   return (
     <div className="flex min-h-screen bg-surface">
       <Sidebar />

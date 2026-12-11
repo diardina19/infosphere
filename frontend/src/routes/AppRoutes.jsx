@@ -1,41 +1,30 @@
-import { Routes, Route } from "react-router-dom";
-import LandingPage from "../pages/LandingPage";
+import { Routes, Route, Navigate } from "react-router-dom";
 import Login from "../pages/Login";
 import LupaKataSandi from "../pages/LupaKataSandi";
 import AdminLayout from "../layouts/AdminLayout";
 import Dashboard from "../pages/Dashboard";
 import Konten from "../pages/Konten";
 import Perangkat from "../pages/Perangkat";
-import Playback from '../pages/Playback';
-import Playlist from '../pages/Playlist';
-import PlaylistDetail from '../pages/PlaylistDetail';
+import Playback from "../pages/Playback";
+import Playlist from "../pages/Playlist";
+import PlaylistDetail from "../pages/PlaylistDetail";
 import AkunAdmin from "../pages/AkunAdmin";
-import History from '../pages/History'
-import Player from '../pages/Player'
-
-
-// Sementara, untuk halaman yang belum dibuat.
-// Ganti elemen <Placeholder /> dengan halaman aslinya, misalnya <Konten />.
-function Placeholder({ title }) {
-  return (
-    <div className="bg-white border border-line rounded-xl shadow-card p-6">
-      <h1 className="text-card font-semibold">{title}</h1>
-      <p className="mt-1 text-body text-muted">Halaman ini belum dibuat.</p>
-    </div>
-  );
-}
+import History from "../pages/History";
+import Player from "../pages/Player";
 
 function AppRoutes() {
   return (
     <Routes>
+      {/* Alamat utama langsung ke dashboard (yang belum login dialihkan ke login) */}
+      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+
       {/* Halaman publik */}
-      <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<Login />} />
       <Route path="/lupa-kata-sandi" element={<LupaKataSandi />} />
       <Route path="/forgot-password" element={<LupaKataSandi />} />
 
+      {/* Halaman player TV, tanpa login */}
       <Route path="/player" element={<Player />} />
-
 
       {/* Halaman admin: semua memakai sidebar + header */}
       <Route element={<AdminLayout />}>
