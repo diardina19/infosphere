@@ -1,5 +1,3 @@
-import { Link } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
 import authBg from "../assets/auth-bg.png";
 import logoImg from "../assets/logo.png";
 
@@ -23,37 +21,21 @@ function AuthBanner() {
         }}
       />
 
-      {/* Bagian Atas: Logo InfoSphere & Tombol Kembali ke Landing Page */}
-      <div className="relative z-10 flex items-center justify-between gap-4">
-        <Link
-          to="/"
-          title="Kembali ke Halaman Utama"
-          className="group flex items-center gap-3 transition"
-        >
-          <img
-            src={logoImg}
-            alt="Logo InfoSphere"
-            className="w-10 h-10 rounded-lg object-contain bg-white p-1 shadow-sm"
-          />
-          <div>
-            <span className="block text-body font-semibold tracking-tight text-white group-hover:text-white/90">
-              infosphere
-            </span>
-            <span className="block text-caption text-white/60">
-              Digital Signage System
-            </span>
-          </div>
-        </Link>
-
-        {/* Navigasi cepat kembali ke Landing Page */}
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 text-caption font-medium text-white/70 hover:text-white bg-white/10 hover:bg-white/20 border border-white/15 px-3 py-1.5 rounded-lg transition backdrop-blur-sm"
-        >
-          <ArrowLeft size={14} />
-          <span className="hidden sm:inline">Kembali ke Beranda</span>
-          <span className="sm:hidden">Beranda</span>
-        </Link>
+      {/* Bagian Atas: Logo InfoSphere */}
+      <div className="relative z-10 flex items-center gap-3">
+        <img
+          src={logoImg}
+          alt="Logo InfoSphere"
+          className="w-10 h-10 rounded-lg object-contain bg-white p-1 shadow-sm"
+        />
+        <div>
+          <span className="block text-body font-semibold tracking-tight text-white">
+            infosphere
+          </span>
+          <span className="block text-caption text-white/60">
+            Digital Signage System
+          </span>
+        </div>
       </div>
 
       {/* Bagian Tengah: Headline & Deskripsi */}
@@ -62,7 +44,7 @@ function AuthBanner() {
           Kelola seluruh layar informasi perusahaan dalam satu tempat.
         </h1>
         <p className="mt-4 text-body sm:text-card text-white/70 leading-relaxed">
-          Sistem pengelolaan konten terpusat untuk PT Sumitomo yang memungkinkan informasi ditampilkan 
+          Sistem pengelolaan konten terpusat untuk PT Sumitomo yang memungkinkan informasi ditampilkan
           secara serentak, terjadwal, dan konsisten di seluruh layar perusahaan.
         </p>
       </div>
@@ -70,7 +52,7 @@ function AuthBanner() {
       {/* Bagian Bawah: Copyright sistem */}
       <div className="relative z-10 pt-4 border-t border-white/10">
         <p className="text-caption text-white/50">
-          © 2026 Infosphere V1.0. Sistem Digital Signage Terpadu
+          &copy; 2026 Infosphere V1.0. Sistem Digital Signage Terpadu
         </p>
       </div>
     </div>
