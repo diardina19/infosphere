@@ -11,7 +11,7 @@ function ModalLogout({ onClose, onConfirm }) {
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* Overlay */}
       <div
-        className="absolute inset-0 bg-ink/50 backdrop-blur-sm"
+        className="absolute inset-0 bg-ink/50"
         onClick={onClose}
       />
 
@@ -24,8 +24,8 @@ function ModalLogout({ onClose, onConfirm }) {
               <LogOut size={18} />
             </span>
             <div>
-              <h3 className="text-card font-semibold text-ink">Keluar dari Sistem</h3>
-              <p className="text-caption text-muted mt-0.5">Sesi Anda akan diakhiri</p>
+              <h3 className="text-card font-semibold text-ink">Keluar dari akun?</h3>
+              <p className="text-caption text-muted mt-0.5">Anda akan keluar dari InfoSphere</p>
             </div>
           </div>
           <button
@@ -40,8 +40,7 @@ function ModalLogout({ onClose, onConfirm }) {
         {/* Body */}
         <div className="px-6 py-5 space-y-5">
           <p className="text-body text-ink/80 leading-relaxed">
-            Apakah Anda yakin ingin keluar? Anda perlu login kembali untuk
-            mengakses dasbor.
+            Anda yakin ingin mengakhiri sesi ini? Anda dapat masuk kembali kapan saja.
           </p>
 
           <div className="flex gap-3">
@@ -50,7 +49,7 @@ function ModalLogout({ onClose, onConfirm }) {
               onClick={onClose}
               className="flex-1 h-10 rounded-lg border border-line text-body font-medium text-ink hover:bg-surface transition cursor-pointer"
             >
-              Kembali
+              Batal
             </button>
             <button
               type="button"
@@ -123,7 +122,7 @@ function Sidebar() {
             className="w-full flex items-center gap-3 h-10 px-3 rounded-lg text-body font-medium text-white/70 hover:bg-white/5 hover:text-white transition"
           >
             <LogOut size={18} />
-            Logout
+            Keluar
           </button>
         </div>
       </aside>

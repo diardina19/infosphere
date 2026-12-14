@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Play, Square, Film } from 'lucide-react'
 import ConfirmModal from '../components/ConfirmModal'
+import { useNotifikasi } from '../hooks/useNotifikasi'
 import {
   getDaftarTv,
   getDaftarPlaylist,
@@ -11,6 +12,7 @@ import {
 import { formatDurasi } from '../utils/format'
 
 export default function Playback() {
+  const tampilkanNotifikasi = useNotifikasi()
   const [tvs, setTvs] = useState([])
   const [daftarPlaylist, setDaftarPlaylist] = useState([])
   const [aktif, setAktif] = useState(null)
@@ -95,11 +97,15 @@ export default function Playback() {
   }
 
   async function jalankan() {
+    const menggantiSiaran = Boolean(aktif)
     setPesanError('')
     setKonfirmasiGanti(false)
     try {
       const baru = await mulaiPlayback(Number(playlistId), tvIds)
       setAktif(baru)
+      tampilkanNotifikasi(
+        menggantiSiaran ? 'Siaran berhasil diganti' : 'Siaran berhasil dimulai'
+      )
     } catch (err) {
       setPesanError(err.message)
     }
@@ -115,6 +121,7 @@ export default function Playback() {
     try {
       await hentikanPlayback()
       setAktif(null)
+      tampilkanNotifikasi('Siaran berhasil dihentikan')
     } catch (err) {
       setPesanError(err.message)
     }

@@ -6,6 +6,8 @@ import {
 import StatCard from '../components/StatCard'
 import StatusBadge from '../components/StatusBadge'
 import PlaylistModal from '../components/PlaylistModal'
+import ConfirmModal from '../components/ConfirmModal'
+import { useNotifikasi } from '../hooks/useNotifikasi'
 import { getPlaylist, buatPlaylist, hapusPlaylist } from '../services/playlistService'
 import { formatDurasi, formatWaktu, statusPlaylist } from '../utils/format'
 
@@ -13,11 +15,13 @@ const PER_HALAMAN = 6
 
 export default function Playlist() {
   const navigate = useNavigate()
+  const tampilkanNotifikasi = useNotifikasi()
   const [daftar, setDaftar] = useState([])
   const [cari, setCari] = useState('')
   const [filter, setFilter] = useState('semua')
   const [halaman, setHalaman] = useState(1)
   const [modalBuka, setModalBuka] = useState(false)
+  const [hapusTarget, setHapusTarget] = useState(null)
   const [memuat, setMemuat] = useState(true)
   const [pesanError, setPesanError] = useState('')
 
@@ -52,17 +56,19 @@ export default function Playlist() {
   // Error dilempar agar tampil di dalam modal
   async function handleBuat(nama) {
     const baru = await buatPlaylist(nama)
+    tampilkanNotifikasi('Playlist berhasil ditambahkan')
     navigate(`/playlist/${baru.id}`)
   }
 
-  async function handleHapus(playlist) {
-    if (!window.confirm(`Hapus playlist "${playlist.nama}"? Konten di dalamnya tidak ikut terhapus.`)) return
-
+  async function handleHapus() {
+    if (!hapusTarget) return
     try {
-      await hapusPlaylist(playlist.id)
+      await hapusPlaylist(hapusTarget.id)
+      setHapusTarget(null)
       await muat()
+      tampilkanNotifikasi('Playlist berhasil dihapus')
     } catch (err) {
-      setPesanError(err.message)
+      tampilkanNotifikasi(err.message || 'Gagal menghapus playlist.', 'error')
     }
   }
 
@@ -164,7 +170,7 @@ export default function Playlist() {
                       <Pencil size={16} />
                     </button>
                     <button
-                      onClick={() => handleHapus(p)}
+                      onClick={() => setHapusTarget(p)}
                       disabled={p.tayang}
                       title={p.tayang ? 'Playlist yang sedang tayang tidak bisa dihapus' : 'Hapus'}
                       className="text-[#C94C4C] hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-40"
@@ -213,6 +219,18 @@ export default function Playlist() {
       </div>
 
       {modalBuka && <PlaylistModal onClose={() => setModalBuka(false)} onSubmit={handleBuat} />}
+      {hapusTarget && (
+        <ConfirmModal
+          judul="Hapus playlist?"
+          onClose={() => setHapusTarget(null)}
+          onConfirm={handleHapus}
+        >
+          <p>
+            Hapus playlist <strong className="font-semibold text-ink">{hapusTarget.nama}</strong>?
+            Konten di dalamnya tidak ikut terhapus.
+          </p>
+        </ConfirmModal>
+      )}
     </div>
   )
 }

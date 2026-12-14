@@ -13,6 +13,7 @@ import {
 import StatCard from "../components/StatCard";
 import TambahKontenModal from "../components/konten/TambahKontenModal";
 import HapusKontenModal from "../components/konten/HapusKontenModal";
+import { useNotifikasi } from "../hooks/useNotifikasi";
 
 import {
   getKonten,
@@ -37,6 +38,7 @@ function formatTanggal(waktu) {
 }
 
 function Konten() {
+  const tampilkanNotifikasi = useNotifikasi();
   const [daftar, setDaftar] = useState([]);
   const [daftarPlaylist, setDaftarPlaylist] = useState([]);
   const [search, setSearch] = useState("");
@@ -98,6 +100,10 @@ function Konten() {
       const namaPlaylist = (id) =>
         daftarPlaylist.find((p) => p.id === id)?.nama ?? `Playlist ${id}`;
 
+      tampilkanNotifikasi(
+        "Konten berhasil ditambahkan, tetapi ada playlist yang belum diperbarui.",
+        "info"
+      );
       setPesanInfo(
         "Konten tersimpan, tetapi belum masuk ke: " +
           gagal.map((g) => `${namaPlaylist(g.id)} (${g.pesan})`).join("; ") +
@@ -105,6 +111,7 @@ function Konten() {
       );
     } else {
       setPesanInfo("");
+      tampilkanNotifikasi("Konten berhasil ditambahkan");
     }
   };
 
@@ -128,6 +135,7 @@ function Konten() {
       await hapusKonten(deleteTarget.id);
       await muatData();
       setDeleteTarget(null);
+      tampilkanNotifikasi("Konten berhasil dihapus");
     } catch (error) {
       setErrorHapus(error.message);
     } finally {

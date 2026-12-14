@@ -4,6 +4,7 @@ import { ArrowLeft, Plus, Pencil, X, Film } from 'lucide-react'
 import StatusBadge from '../components/StatusBadge'
 import PlaylistModal from '../components/PlaylistModal'
 import PilihKontenModal from '../components/PilihKontenModal'
+import { useNotifikasi } from '../hooks/useNotifikasi'
 import { getPlaylistById, ubahNama, tambahItem, hapusItem } from '../services/playlistService'
 import { getKonten } from '../services/kontenService'
 import { formatDurasi, statusPlaylist } from '../utils/format'
@@ -12,6 +13,7 @@ export default function PlaylistDetail() {
   const { id } = useParams()
   const playlistId = Number(id)
   const navigate = useNavigate()
+  const tampilkanNotifikasi = useNotifikasi()
 
   const [playlist, setPlaylist] = useState(undefined) // undefined = memuat, null = tidak ketemu
   const [daftarKonten, setDaftarKonten] = useState([])
@@ -57,6 +59,7 @@ export default function PlaylistDetail() {
     await ubahNama(playlistId, nama)
     setModalNama(false)
     await muat()
+    tampilkanNotifikasi('Playlist berhasil diedit')
   }
 
   async function handleTambah(ids) {
@@ -66,12 +69,14 @@ export default function PlaylistDetail() {
       await muat()
     }
     setModalPilih(false)
+    tampilkanNotifikasi('Konten berhasil ditambahkan ke playlist')
   }
 
   async function handleHapusItem(kontenId) {
     try {
       await hapusItem(playlistId, kontenId)
       await muat()
+      tampilkanNotifikasi('Konten berhasil dihapus dari playlist')
     } catch (err) {
       setPesanError(err.message)
     }
