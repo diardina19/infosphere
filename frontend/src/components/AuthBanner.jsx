@@ -30,10 +30,7 @@ function AuthBanner() {
         />
         <div>
           <span className="block text-body font-semibold tracking-tight text-white">
-            infosphere
-          </span>
-          <span className="block text-caption text-white/60">
-            Digital Signage System
+            InfoSphere
           </span>
         </div>
       </div>
@@ -44,15 +41,15 @@ function AuthBanner() {
           Kelola seluruh layar informasi perusahaan dalam satu tempat.
         </h1>
         <p className="mt-4 text-body sm:text-card text-white/70 leading-relaxed">
-          Sistem pengelolaan konten terpusat untuk PT Sumitomo yang memungkinkan informasi ditampilkan
-          secara serentak, terjadwal, dan konsisten di seluruh layar perusahaan.
+          Kelola konten informasi PT Sumitomo secara terpusat, terjadwal, dan
+          konsisten di seluruh layar.
         </p>
       </div>
 
       {/* Bagian Bawah: Copyright sistem */}
       <div className="relative z-10 pt-4 border-t border-white/10">
         <p className="text-caption text-white/50">
-          &copy; 2026 Infosphere V1.0. Sistem Digital Signage Terpadu
+          &copy; 2026 InfoSphere. Sistem Informasi Layar Digital.
         </p>
       </div>
     </div>
