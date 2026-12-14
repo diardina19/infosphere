@@ -275,7 +275,7 @@ function LupaKataSandi() {
                         autoComplete="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        placeholder="nama.anda@polibatam.ac.id"
+                        placeholder="nama.anda@sumitomo.com"
                         className="w-full h-11 pl-11 pr-4 rounded-lg border border-line bg-white text-ink text-body placeholder:text-muted/60 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition"
                       />
                     </div>
@@ -530,10 +530,10 @@ function LupaKataSandi() {
           </div>
         </div>
 
-        {/* Footer Layanan Kampus */}
+        {/* Footer layanan */}
         <div className="text-center pt-6">
           <p className="text-caption text-muted">
-            Pusat Layanan & Bantuan Jurusan Informatika Politeknik Negeri Batam
+            Portal pengelolaan layar digital PT Sumitomo
           </p>
         </div>
       </div>

@@ -70,12 +70,9 @@ function Login() {
           <div className="bg-white border border-line rounded-2xl shadow-xl p-8 sm:p-10">
             {/* Header Form */}
             <div className="mb-6">
-              <h2 className="text-section sm:text-title font-bold text-ink">
-                Selamat datang kembali
+              <h2 className="text-section sm:text-title text-center font-bold text-ink">
+                Selamat datang
               </h2>
-              <p className="mt-2 text-body text-muted leading-relaxed">
-                Silakan masukkan detail akun Anda untuk mengakses portal streaming.
-              </p>
             </div>
 
             {/* Alert Undangan Aktif */}
@@ -113,7 +110,7 @@ function Login() {
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="nama.anda@polibatam.ac.id"
+                    placeholder="nama.anda@sumitomo.com"
                     className="w-full h-11 pl-11 pr-4 rounded-lg border border-line bg-white text-ink text-body placeholder:text-muted/60 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition"
                   />
                 </div>
@@ -181,10 +178,10 @@ function Login() {
           </div>
         </div>
 
-        {/* Footer Layanan Kampus */}
+        {/* Footer layanan */}
         <div className="text-center pt-6">
           <p className="text-caption text-muted">
-            Pusat Layanan & Bantuan Jurusan Informatika Politeknik Negeri Batam
+            Portal pengelolaan layar digital PT Sumitomo
           </p>
         </div>
       </div>
