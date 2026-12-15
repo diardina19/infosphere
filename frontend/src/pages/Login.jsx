@@ -2,10 +2,12 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
 import AuthBanner from "../components/AuthBanner";
+import { useNotifikasi } from "../hooks/useNotifikasi";
 import { loginAdmin, cekUndangan } from "../services/adminService";
 
 function Login() {
   const navigate = useNavigate();
+  const tampilkanNotifikasi = useNotifikasi();
   const [searchParams] = useSearchParams();
   const inviteToken = searchParams.get("invite");
 
@@ -49,7 +51,12 @@ function Login() {
 
     setIsLoading(true);
     try {
-      await loginAdmin({ email, password });
+      const admin = await loginAdmin({ email, password });
+      tampilkanNotifikasi(
+        `Selamat datang, ${admin.name}.`,
+        "success",
+        "Login berhasil!"
+      );
       navigate("/dashboard");
     } catch (err) {
       setError(err.message || "Gagal masuk ke sistem.");

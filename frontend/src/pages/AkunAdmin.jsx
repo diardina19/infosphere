@@ -4,10 +4,6 @@ import {
   Plus,
   ChevronLeft,
   ChevronRight,
-  CheckCircle,
-  AlertCircle,
-  Info,
-  X,
   Users,
 } from "lucide-react";
 import AkunSayaCard from "../components/admin/AkunSayaCard";
@@ -22,11 +18,13 @@ import {
   tambahAdmin,
   changePassword,
 } from "../services/adminService";
+import { useNotifikasi } from "../hooks/useNotifikasi";
 import { formatTanggal } from "../utils/format";
 
 const PAGE_SIZE = 6;
 
 export default function AkunAdmin() {
+  const tampilkanNotifikasi = useNotifikasi();
   const [currentAdmin, setCurrentAdmin] = useState(getCurrentAdmin());
   const [adminList, setAdminList] = useState([]);
   const [search, setSearch] = useState("");
@@ -37,9 +35,6 @@ export default function AkunAdmin() {
   const [showTambah, setShowTambah] = useState(false);
   const [showUbahPassword, setShowUbahPassword] = useState(false);
 
-  // Toast / feedback message
-  const [toast, setToast] = useState(null);
-
   const loadData = async () => {
     try {
       const [me, list] = await Promise.all([fetchCurrentAdmin(), getAdminList()]);
@@ -47,7 +42,7 @@ export default function AkunAdmin() {
       setAdminList(list);
     } catch (err) {
       console.error(err);
-      showToast(err.message || "Gagal memuat data admin.", "error");
+      tampilkanNotifikasi(err.message || "Gagal memuat data admin.", "error");
     }
   };
 
@@ -67,13 +62,6 @@ export default function AkunAdmin() {
     };
   }, []);
 
-  const showToast = (message, type = "success") => {
-    setToast({ message, type });
-    setTimeout(() => {
-      setToast(null);
-    }, 4000);
-  };
-
   // Handler Edit Akun Sendiri (Nama, Email, dan Foto Profil)
   const handleSaveProfile = async (updatedData) => {
     try {
@@ -81,10 +69,10 @@ export default function AkunAdmin() {
       setCurrentAdmin(updated);
       setAdminList(await getAdminList());
       setShowEditMe(false);
-      showToast("Data akun Anda berhasil diperbarui.");
+      tampilkanNotifikasi("Data akun Anda berhasil diperbarui.");
     } catch (err) {
       console.error(err);
-      showToast(err.message || "Gagal memperbarui akun.", "error");
+      tampilkanNotifikasi(err.message || "Gagal memperbarui akun.", "error");
       throw err;
     }
   };
@@ -95,14 +83,14 @@ export default function AkunAdmin() {
       const baru = await tambahAdmin(data);
       setAdminList(await getAdminList());
       setShowTambah(false);
-      showToast(
+      tampilkanNotifikasi(
         baru.emailTerkirim
-          ? `Akun admin "${baru.name}" ditambahkan & undangan email terkirim.`
-          : `Akun admin "${baru.name}" berhasil ditambahkan.`
+          ? "Berhasil menambahkan admin. Undangan email telah dikirim."
+          : "Berhasil menambahkan admin."
       );
     } catch (err) {
       console.error(err);
-      showToast(err.message || "Gagal menambahkan admin.", "error");
+      tampilkanNotifikasi(err.message || "Gagal menambahkan admin.", "error");
       throw err; // Re-throw agar modal tahu ada error
     }
   };
@@ -113,7 +101,7 @@ export default function AkunAdmin() {
       const updated = await changePassword(passwordLama, passwordBaru);
       setCurrentAdmin(updated);
       setShowUbahPassword(false);
-      showToast("Password berhasil diubah.");
+      tampilkanNotifikasi("Password berhasil diubah.");
     } catch (err) {
       console.error(err);
       throw err; // Re-throw agar modal menampilkan error
@@ -142,36 +130,6 @@ export default function AkunAdmin() {
 
   return (
     <div className="space-y-6">
-      {/* Toast Notification Banner */}
-      {toast && (
-        <div
-          className={
-            "fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-xl border transition-all duration-300 " +
-            (toast.type === "error"
-              ? "bg-danger text-white border-red-700"
-              : toast.type === "info"
-              ? "bg-[#002b50] text-white border-primary/40"
-              : "bg-ink text-white border-gray-700")
-          }
-        >
-          {toast.type === "error" ? (
-            <AlertCircle size={18} className="text-white shrink-0" />
-          ) : toast.type === "info" ? (
-            <Info size={18} className="text-accent shrink-0" />
-          ) : (
-            <CheckCircle size={18} className="text-emerald-400 shrink-0" />
-          )}
-          <span className="text-body font-medium">{toast.message}</span>
-          <button
-            type="button"
-            onClick={() => setToast(null)}
-            className="p-1 hover:bg-white/20 rounded-md transition ml-2 cursor-pointer"
-          >
-            <X size={15} />
-          </button>
-        </div>
-      )}
-
       {/* Header Halaman: Judul & Tombol Tambah Admin Baru */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>

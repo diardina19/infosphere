@@ -6,6 +6,7 @@ import StatCard from '../components/StatCard'
 import TvStatusBadge from '../components/TvStatusBadge'
 import TvFormModal from '../components/TvFormModal'
 import ConfirmModal from '../components/ConfirmModal'
+import { useNotifikasi } from '../hooks/useNotifikasi'
 import { getTv, tambahTv, ubahNamaTv, hapusTv } from '../services/tvService'
 import { getPlayback } from '../services/playbackService'
 import { formatIdTv } from '../utils/format'
@@ -13,6 +14,7 @@ import { formatIdTv } from '../utils/format'
 const PER_HALAMAN = 8
 
 export default function Perangkat() {
+  const tampilkanNotifikasi = useNotifikasi()
   const [daftar, setDaftar] = useState([])
   const [aktif, setAktif] = useState(null) // siaran yang sedang berjalan
   const [cari, setCari] = useState('')
@@ -66,19 +68,45 @@ export default function Perangkat() {
 
   // kalau service melempar error (nama/IP kembar), modal yang menampilkannya
   async function handleSimpan({ nama, ip }) {
+    const sedangMengedit = Boolean(dipilih)
     if (dipilih) {
       await ubahNamaTv(dipilih.id, nama, ip)
     } else {
       await tambahTv({ nama, ip })
     }
     setFormBuka(false)
-    await muat()
+    tampilkanNotifikasi(
+      sedangMengedit ? 'Berhasil mengedit TV' : 'Berhasil menambahkan TV'
+    )
+    try {
+      await muat()
+    } catch (err) {
+      tampilkanNotifikasi(
+        `Perubahan tersimpan, tetapi daftar TV gagal diperbarui: ${err.message}`,
+        'info'
+      )
+    }
   }
 
   async function handleHapus() {
-    await hapusTv(hapusTarget.id)
+    if (!hapusTarget) return
+    try {
+      await hapusTv(hapusTarget.id)
+    } catch (err) {
+      tampilkanNotifikasi(err.message || 'Gagal menghapus TV.', 'error')
+      return
+    }
+
     setHapusTarget(null)
-    await muat()
+    tampilkanNotifikasi('Berhasil menghapus TV')
+    try {
+      await muat()
+    } catch (err) {
+      tampilkanNotifikasi(
+        `TV berhasil dihapus, tetapi daftar gagal diperbarui: ${err.message}`,
+        'info'
+      )
+    }
   }
 
   return (
