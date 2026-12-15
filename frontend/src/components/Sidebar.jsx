@@ -1,79 +1,79 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
-import { LogOut, X } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { menuItems } from "../layouts/menu";
 import { logoutAdmin } from "../services/adminService";
+import { useNotifikasi } from "../hooks/useNotifikasi";
 import logoImg from "../assets/logo.png";
 
-// ─── Modal Konfirmasi Logout ──────────────────────────────────────────────────
+// Modal konfirmasi keluar
 function ModalLogout({ onClose, onConfirm }) {
+  // Tombol Escape menutup modal
+  useEffect(() => {
+    const tekan = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", tekan);
+    return () => document.removeEventListener("keydown", tekan);
+  }, [onClose]);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Overlay */}
-      <div
-        className="absolute inset-0 bg-ink/50"
-        onClick={onClose}
-      />
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="judul-logout"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+    >
+      {/* Latar */}
+      <div className="absolute inset-0 bg-ink/50" onClick={onClose} />
 
       {/* Panel */}
-      <div className="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-line">
-        {/* Header */}
-        <div className="flex items-start justify-between px-6 pt-6 pb-4 border-b border-line">
-          <div className="flex items-center gap-3">
-            <span className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-              <LogOut size={18} />
-            </span>
-            <div>
-              <h3 className="text-card font-semibold text-ink">Keluar dari akun?</h3>
-              <p className="text-caption text-muted mt-0.5">Anda akan keluar dari InfoSphere</p>
-            </div>
-          </div>
+      <div className="relative w-full max-w-sm rounded-2xl border border-line bg-white p-6 text-center shadow-2xl">
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-danger/10 text-danger">
+          <LogOut size={22} />
+        </span>
+
+        <h3 id="judul-logout" className="mt-4 text-card font-semibold text-ink">
+          Keluar dari akun?
+        </h3>
+        <p className="mt-1.5 text-body leading-relaxed text-muted">
+          Anda perlu masuk kembali untuk mengakses InfoSphere. Siaran yang sedang
+          berjalan tidak ikut berhenti.
+        </p>
+
+        <div className="mt-6 flex gap-3">
           <button
             type="button"
+            autoFocus
             onClick={onClose}
-            className="p-1.5 rounded-lg text-muted hover:bg-surface hover:text-ink transition cursor-pointer"
+            className="h-10 flex-1 cursor-pointer rounded-lg border border-line text-body font-medium text-ink transition hover:bg-surface"
           >
-            <X size={18} />
+            Batal
           </button>
-        </div>
-
-        {/* Body */}
-        <div className="px-6 py-5 space-y-5">
-          <p className="text-body text-ink/80 leading-relaxed">
-            Anda yakin ingin mengakhiri sesi ini? Anda dapat masuk kembali kapan saja.
-          </p>
-
-          <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 h-10 rounded-lg border border-line text-body font-medium text-ink hover:bg-surface transition cursor-pointer"
-            >
-              Batal
-            </button>
-            <button
-              type="button"
-              onClick={onConfirm}
-              className="flex-1 h-10 rounded-lg bg-danger hover:bg-danger/90 text-white text-body font-semibold transition cursor-pointer"
-            >
-              Keluar
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onConfirm}
+            className="h-10 flex-1 cursor-pointer rounded-lg bg-danger text-body font-semibold text-white transition hover:bg-danger/90"
+          >
+            Keluar
+          </button>
         </div>
       </div>
     </div>
   );
 }
 
-// ─── Sidebar ─────────────────────────────────────────────────────────────────
+// Sidebar
 function Sidebar() {
   const navigate = useNavigate();
+  const tampilkanNotifikasi = useNotifikasi();
   const [showLogout, setShowLogout] = useState(false);
 
   const handleConfirmLogout = () => {
     logoutAdmin();
     setShowLogout(false);
     navigate("/login");
+    tampilkanNotifikasi("Anda telah keluar dari InfoSphere", "info", "Sampai jumpa");
   };
 
   return (
@@ -119,7 +119,7 @@ function Sidebar() {
           <button
             type="button"
             onClick={() => setShowLogout(true)}
-            className="w-full flex items-center gap-3 h-10 px-3 rounded-lg text-body font-medium text-white/70 hover:bg-white/5 hover:text-white transition"
+            className="w-full flex items-center gap-3 h-10 px-3 rounded-lg text-body font-medium text-white/70 hover:bg-white/5 hover:text-white transition cursor-pointer"
           >
             <LogOut size={18} />
             Keluar
@@ -127,7 +127,6 @@ function Sidebar() {
         </div>
       </aside>
 
-      {/* Modal Konfirmasi Logout */}
       {showLogout && (
         <ModalLogout
           onClose={() => setShowLogout(false)}
