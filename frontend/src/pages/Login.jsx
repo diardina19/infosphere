@@ -4,6 +4,7 @@ import { Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
 import AuthBanner from "../components/AuthBanner";
 import { useNotifikasi } from "../hooks/useNotifikasi";
 import { loginAdmin, cekUndangan } from "../services/adminService";
+import AreaNotifikasi from "../components/AreaNotifikasi";
 
 function Login() {
   const navigate = useNavigate();
@@ -74,6 +75,7 @@ function Login() {
       <div className="flex-1 flex flex-col justify-between p-6 sm:p-10 lg:p-12 xl:p-16">
         {/* Kartu form di tengah */}
         <div className="my-auto w-full max-w-md mx-auto">
+           <AreaNotifikasi />
           <div className="bg-white border border-line rounded-2xl shadow-xl p-8 sm:p-10">
             {/* Header Form */}
             <div className="mb-6">
