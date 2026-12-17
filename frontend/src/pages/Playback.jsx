@@ -18,7 +18,7 @@ export default function Playback() {
   const [aktif, setAktif] = useState(null)
   const [playlistId, setPlaylistId] = useState('')
   const [tvIds, setTvIds] = useState([])
-  const [sekarang, setSekarang] = useState(Date.now())
+  const [sekarang, setSekarang] = useState(() => Date.now())
   const [konfirmasiGanti, setKonfirmasiGanti] = useState(false)
   const [pesanError, setPesanError] = useState('')
 

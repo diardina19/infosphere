@@ -32,9 +32,6 @@ const upload = multer({
   fileFilter: (req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase()
 
-    console.log('Nama file:', file.originalname)
-    console.log('MIME type:', file.mimetype)
-
     if (!['.mp4', '.webm'].includes(ext)) {
       return cb(new Error('FORMAT_TIDAK_DIDUKUNG'))
     }

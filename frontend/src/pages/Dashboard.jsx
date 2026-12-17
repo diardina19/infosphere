@@ -35,7 +35,7 @@ function posisiSiaran(siaran, sekarang) {
 function Dashboard() {
   const navigate = useNavigate();
   const [data, setData] = useState(KOSONG);
-  const [sekarang, setSekarang] = useState(Date.now());
+  const [sekarang, setSekarang] = useState(() => Date.now())
   const [memuat, setMemuat] = useState(true);
   const [pesanError, setPesanError] = useState("");
 

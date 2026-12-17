@@ -27,14 +27,18 @@ function buatTransporter() {
   })
 }
 
-export async function kirimUndanganAdmin({ nama_admin, email, password, inviteToken }) {
+export async function kirimUndanganAdmin({ nama_admin, email, password, inviteToken, asalUrl }) {
   const transporter = buatTransporter()
   if (!transporter) {
     console.warn('SMTP belum dikonfigurasi. Email undangan admin tidak dikirim.')
     return { terkirim: false, alasan: 'SMTP belum dikonfigurasi.' }
   }
 
-  const baseLoginUrl = process.env.APP_LOGIN_URL || 'http://localhost:5173/login'
+  // Alamat dasar diambil dari alamat yang dipakai admin saat mengirim undangan.
+  // APP_LOGIN_URL (opsional) menimpa kalau diisi.
+  const baseLoginUrl =
+    process.env.APP_LOGIN_URL ||
+    `${(asalUrl || 'http://localhost:3000').replace(/\/+$/, '')}/login`
   const loginUrl = inviteToken
     ? `${baseLoginUrl}${baseLoginUrl.includes('?') ? '&' : '?'}invite=${encodeURIComponent(inviteToken)}`
     : baseLoginUrl
