@@ -64,11 +64,12 @@ router.post('/admin', verifyToken, async (req, res) => {
 
     let emailTerkirim = false
     try {
-      const infoEmail = await kirimUndanganAdmin({
+            const infoEmail = await kirimUndanganAdmin({
         nama_admin: nama,
         email: emailBersih,
         password,
         inviteToken,
+        asalUrl: `${req.protocol}://${req.get('host')}`,
       })
       emailTerkirim = infoEmail.terkirim
     } catch (emailErr) {
