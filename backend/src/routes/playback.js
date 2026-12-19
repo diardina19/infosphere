@@ -6,6 +6,7 @@ import {
   kirim,
   susunPayload,
   catatRiwayat,
+  MIN_DETIK_SIARAN,
 } from '../services/playbackService.js'
 
 const router = Router()
@@ -96,17 +97,18 @@ router.post('/playback/play', async (req, res) => {
           "INSERT INTO tv_tujuan (id_playback, id_tv, status_sinkronisasi, last_sync_at) VALUES (?, ?, 'tersinkron', ?)",
           [idPlayback, tv.id_tv, sekarang]
         )
-        await catatRiwayat(
-          {
-            idPlayback,
-            idTv: tv.id_tv,
-            idAdmin,
-            jenis: 'play',
-            keterangan: `Playlist: ${playlist[0].nama_playlist}`,
-          },
-          conn
-        )
       }
+
+      // Satu catatan untuk seluruh siaran, daftar TV-nya ada di tv_tujuan
+      await catatRiwayat(
+        {
+          idPlayback,
+          idAdmin,
+          jenis: 'play',
+          keterangan: `Playlist: ${playlist[0].nama_playlist} · ${tvRows.length} TV`,
+        },
+        conn
+      )
 
       await conn.commit()
     } catch (err) {
@@ -141,7 +143,7 @@ router.post('/playback/play', async (req, res) => {
 router.post('/playback/:id/stop', async (req, res) => {
   try {
     const [rows] = await pool.query(
-      'SELECT id_playback, status_playback FROM playback WHERE id_playback = ?',
+      'SELECT id_playback, status_playback, waktu_mulai FROM playback WHERE id_playback = ?',
       [req.params.id]
     )
     if (rows.length === 0) {
@@ -156,23 +158,41 @@ router.post('/playback/:id/stop', async (req, res) => {
       [req.params.id]
     )
 
+    // Siaran yang dihentikan terlalu cepat dianggap tidak sengaja dan tidak dicatat
+    const detikBerjalan = (Date.now() - new Date(rows[0].waktu_mulai).getTime()) / 1000
+    const terlaluSingkat = MIN_DETIK_SIARAN > 0 && detikBerjalan < MIN_DETIK_SIARAN
+
     const idAdmin = req.admin.id_admin
     const conn = await pool.getConnection()
     try {
       await conn.beginTransaction()
 
-      const [hasil] = await conn.query(
-        "UPDATE playback SET status_playback = 'berhenti', waktu_selesai = ? WHERE id_playback = ? AND status_playback = 'berjalan'",
-        [new Date(), req.params.id]
-      )
-      if (hasil.affectedRows === 0) {
-        await conn.rollback()
-        return res.status(409).json({ pesan: 'Playback sudah berhenti.' })
-      }
+      if (terlaluSingkat) {
+        const [hapus] = await conn.query(
+          "DELETE FROM playback WHERE id_playback = ? AND status_playback = 'berjalan'",
+          [req.params.id]
+        )
+        if (hapus.affectedRows === 0) {
+          await conn.rollback()
+          return res.status(409).json({ pesan: 'Playback sudah berhenti.' })
+        }
+      } else {
+        const [hasil] = await conn.query(
+          "UPDATE playback SET status_playback = 'berhenti', waktu_selesai = ? WHERE id_playback = ? AND status_playback = 'berjalan'",
+          [new Date(), req.params.id]
+        )
+        if (hasil.affectedRows === 0) {
+          await conn.rollback()
+          return res.status(409).json({ pesan: 'Playback sudah berhenti.' })
+        }
 
-      for (const tv of daftarTv) {
         await catatRiwayat(
-          { idPlayback: req.params.id, idTv: tv.id_tv, idAdmin, jenis: 'stop', keterangan: 'Dihentikan oleh admin' },
+          {
+            idPlayback: req.params.id,
+            idAdmin,
+            jenis: 'stop',
+            keterangan: 'Dihentikan oleh admin',
+          },
           conn
         )
       }
@@ -189,7 +209,7 @@ router.post('/playback/:id/stop', async (req, res) => {
       kirim(tv.id_tv, 'stop', { id_playback: Number(req.params.id) })
     }
 
-    res.json({ pesan: 'Playback dihentikan.' })
+    res.json({ pesan: 'Playback dihentikan.', dicatat: !terlaluSingkat })
   } catch (err) {
     console.error(err)
     res.status(500).json({ pesan: 'Gagal menghentikan playback.' })
