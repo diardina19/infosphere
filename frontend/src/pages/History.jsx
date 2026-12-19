@@ -1,40 +1,35 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Search, Download, Eye, Radio, Clock, Play, ChevronLeft, ChevronRight } from 'lucide-react'
+import {
+  Search, Download, Eye, Radio, Clock, Play, ChevronLeft, ChevronRight, RotateCcw,
+} from 'lucide-react'
 import StatCard from '../components/StatCard'
 import HasilBadge from '../components/HasilBadge'
 import RiwayatDetailModal from '../components/RiwayatDetailModal'
-import { getRiwayat } from '../services/riwayatService'
+import { useNotifikasi } from '../hooks/useNotifikasi'
+import { getRiwayat, unduhRekap } from '../services/riwayatService'
 import { getDaftarTv } from '../services/playbackService'
 import { formatDurasi, formatWaktu } from '../utils/format'
 
 const PER_HALAMAN = 10
 
-function eksporCsv(baris) {
-  const kepala = ['Mulai', 'Selesai', 'Playlist', 'Jumlah TV', 'TV terputus', 'Durasi', 'Status', 'Dijalankan oleh']
-  const isi = baris.map((r) => [
-    formatWaktu(r.mulai),
-    r.selesai ? formatWaktu(r.selesai) : '-',
-    r.playlistNama,
-    r.jumlahTv,
-    r.jumlahTerputus,
-    formatDurasi(r.detik),
-    r.status === 'tayang' ? 'Sedang tayang' : 'Selesai',
-    r.admin ?? '-',
-  ])
-  const csv = [kepala, ...isi]
-    .map((b) => b.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','))
-    .join('\n')
+const PINTASAN = [
+  { kunci: 'hari-ini', label: 'Hari ini', hari: 1 },
+  { kunci: '7-hari', label: '7 hari', hari: 7 },
+  { kunci: '30-hari', label: '30 hari', hari: 30 },
+]
 
-  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'riwayat-playback.csv'
-  a.click()
-  URL.revokeObjectURL(url)
+function Kolom({ label, children, className = '' }) {
+  return (
+    <div className={className}>
+      <label className="mb-1.5 block text-caption font-medium text-muted">{label}</label>
+      {children}
+    </div>
+  )
 }
 
 export default function History() {
+  const tampilkanNotifikasi = useNotifikasi()
+
   const [daftar, setDaftar] = useState([])
   const [total, setTotal] = useState(0)
   const [ringkasan, setRingkasan] = useState({ siaranHariIni: 0, durasiHariIni: 0, sedangTayang: 0 })
@@ -42,7 +37,9 @@ export default function History() {
 
   const [cari, setCari] = useState('')
   const [cariTunda, setCariTunda] = useState('')
-  const [tanggal, setTanggal] = useState('')
+  const [dari, setDari] = useState('')
+  const [sampai, setSampai] = useState('')
+  const [pintasan, setPintasan] = useState('')
   const [status, setStatus] = useState('semua')
   const [idTv, setIdTv] = useState('semua')
   const [halaman, setHalaman] = useState(1)
@@ -53,7 +50,8 @@ export default function History() {
   const [pesanError, setPesanError] = useState('')
   const urutan = useRef(0)
 
-  const filter = { cari: cariTunda, tanggal, status, idTv }
+  const filter = { cari: cariTunda, dari, sampai, status, idTv }
+  const adaFilter = Boolean(cari || dari || sampai || status !== 'semua' || idTv !== 'semua')
 
   // Pencarian ditunda sebentar agar tidak memanggil server di setiap ketikan
   useEffect(() => {
@@ -76,7 +74,8 @@ export default function History() {
           halaman,
           batas: PER_HALAMAN,
           cari: cariTunda,
-          tanggal,
+          dari,
+          sampai,
           status,
           idTv,
         })
@@ -92,7 +91,7 @@ export default function History() {
         if (nomor === urutan.current) setMemuat(false)
       }
     },
-    [halaman, cariTunda, tanggal, status, idTv]
+    [halaman, cariTunda, dari, sampai, status, idTv]
   )
 
   useEffect(() => {
@@ -114,7 +113,7 @@ export default function History() {
   }, [halaman, totalHalaman])
 
   const inputKelas =
-    'h-10 rounded-lg border border-line bg-white px-3 text-body text-ink focus:border-primary focus:outline-none'
+    'h-10 w-full rounded-lg border border-line bg-white px-3 text-body text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10'
 
   function ubahFilter(setter) {
     return (e) => {
@@ -123,23 +122,52 @@ export default function History() {
     }
   }
 
-  // Ekspor semua hasil yang cocok dengan filter, bukan hanya halaman ini
+  // Mengubah tanggal secara manual melepas pintasan yang aktif
+  function ubahTanggal(setter) {
+    return (e) => {
+      setter(e.target.value)
+      setPintasan('')
+      setHalaman(1)
+    }
+  }
+
+  function pilihPintasan(item) {
+    // Klik pintasan yang sedang aktif akan menghapus rentang tanggal
+    if (pintasan === item.kunci) {
+      setDari('')
+      setSampai('')
+      setPintasan('')
+    } else {
+      const akhir = new Date()
+      const mulai = new Date()
+      mulai.setDate(mulai.getDate() - (item.hari - 1))
+
+      setDari(mulai.toLocaleDateString('en-CA'))
+      setSampai(akhir.toLocaleDateString('en-CA'))
+      setPintasan(item.kunci)
+    }
+    setHalaman(1)
+  }
+
+  function resetFilter() {
+    setCari('')
+    setCariTunda('')
+    setDari('')
+    setSampai('')
+    setPintasan('')
+    setStatus('semua')
+    setIdTv('semua')
+    setHalaman(1)
+  }
+
+  // Rekap Excel memuat seluruh hasil yang cocok dengan filter, bukan hanya halaman ini
   async function handleEkspor() {
     setMengekspor(true)
     setPesanError('')
 
     try {
-      const semua = []
-      let h = 1
-
-      while (true) {
-        const hasil = await getRiwayat({ ...filter, halaman: h, batas: 100 })
-        semua.push(...hasil.data)
-        if (hasil.data.length === 0 || semua.length >= hasil.total) break
-        h++
-      }
-
-      eksporCsv(semua)
+      await unduhRekap(filter)
+      tampilkanNotifikasi('Rekap Excel berhasil diunduh')
     } catch (err) {
       setPesanError(err.message)
     } finally {
@@ -170,44 +198,118 @@ export default function History() {
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative min-w-[220px] flex-1">
-          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-          <input
-            value={cari}
-            onChange={(e) => setCari(e.target.value)}
-            placeholder="Cari nama playlist..."
-            className={`${inputKelas} w-full pl-9 placeholder:text-muted`}
-          />
+      {/* Panel filter */}
+      <section className="rounded-xl border border-line bg-tint/60 p-4">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <Kolom label="Pencarian" className="lg:col-span-5">
+            <div className="relative">
+              <Search
+                size={16}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+              />
+              <input
+                value={cari}
+                onChange={(e) => setCari(e.target.value)}
+                placeholder="Cari nama playlist..."
+                className={`${inputKelas} pl-9 placeholder:text-muted`}
+              />
+            </div>
+          </Kolom>
+
+          <Kolom label="Rentang tanggal" className="lg:col-span-7">
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                aria-label="Tanggal awal"
+                value={dari}
+                max={sampai || undefined}
+                onChange={ubahTanggal(setDari)}
+                className={inputKelas}
+              />
+              <span className="text-muted">–</span>
+              <input
+                type="date"
+                aria-label="Tanggal akhir"
+                value={sampai}
+                min={dari || undefined}
+                onChange={ubahTanggal(setSampai)}
+                className={inputKelas}
+              />
+            </div>
+          </Kolom>
+
+          <Kolom label="Perangkat" className="lg:col-span-3">
+            <select value={idTv} onChange={ubahFilter(setIdTv)} className={`${inputKelas} cursor-pointer`}>
+              <option value="semua">Semua perangkat</option>
+              {daftarTv.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.nama}
+                </option>
+              ))}
+            </select>
+          </Kolom>
+
+          <Kolom label="Status" className="lg:col-span-3">
+            <select value={status} onChange={ubahFilter(setStatus)} className={`${inputKelas} cursor-pointer`}>
+              <option value="semua">Semua status</option>
+              <option value="tayang">Sedang tayang</option>
+              <option value="selesai">Selesai</option>
+            </select>
+          </Kolom>
+
+          <Kolom label="Pintasan" className="lg:col-span-4">
+            <div className="flex gap-2">
+              {PINTASAN.map((item) => (
+                <button
+                  key={item.kunci}
+                  type="button"
+                  onClick={() => pilihPintasan(item)}
+                  className={
+                    'h-10 flex-1 cursor-pointer rounded-lg border text-body font-medium transition ' +
+                    (pintasan === item.kunci
+                      ? 'border-primary bg-primary text-white'
+                      : 'border-line bg-white text-ink hover:bg-surface')
+                  }
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          </Kolom>
+
+          <div className="flex items-end lg:col-span-2 lg:justify-end">
+            <button
+              type="button"
+              onClick={resetFilter}
+              disabled={!adaFilter}
+              className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg px-3 text-body font-medium text-primary hover:bg-white disabled:cursor-not-allowed disabled:text-muted disabled:opacity-60 disabled:hover:bg-transparent"
+            >
+              <RotateCcw size={15} /> Reset filter
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Tabel riwayat */}
+      <div className="overflow-hidden rounded-xl border border-line bg-white shadow-card">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-4">
+          <div>
+            <h2 className="text-card font-semibold text-ink">Data riwayat</h2>
+            <p className="mt-0.5 text-caption text-muted">
+              {total} siaran
+              {adaFilter ? ' sesuai filter' : ''} · rekap Excel memuat semua data sesuai filter
+            </p>
+          </div>
+
+          <button
+            onClick={handleEkspor}
+            disabled={total === 0 || mengekspor}
+            className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-line bg-white px-4 text-body font-semibold text-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Download size={16} /> {mengekspor ? 'Menyiapkan...' : 'Ekspor Excel'}
+          </button>
         </div>
 
-        <input type="date" value={tanggal} onChange={ubahFilter(setTanggal)} className={inputKelas} />
-
-        <select value={idTv} onChange={ubahFilter(setIdTv)} className={`${inputKelas} cursor-pointer`}>
-          <option value="semua">Semua perangkat</option>
-          {daftarTv.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.nama}
-            </option>
-          ))}
-        </select>
-
-        <select value={status} onChange={ubahFilter(setStatus)} className={`${inputKelas} cursor-pointer`}>
-          <option value="semua">Semua status</option>
-          <option value="tayang">Sedang tayang</option>
-          <option value="selesai">Selesai</option>
-        </select>
-
-        <button
-          onClick={handleEkspor}
-          disabled={total === 0 || mengekspor}
-          className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-line bg-white px-4 text-body font-semibold text-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          <Download size={16} /> {mengekspor ? 'Mengekspor...' : 'Ekspor CSV'}
-        </button>
-      </div>
-
-      <div className="overflow-hidden rounded-xl border border-line bg-white shadow-card">
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead className="border-b border-line bg-surface">
@@ -256,11 +358,17 @@ export default function History() {
                 <tr>
                   <td colSpan={6} className="px-6 py-14 text-center">
                     <p className="text-body font-medium text-muted">
-                      {memuat ? 'Memuat data...' : 'Belum ada riwayat siaran.'}
+                      {memuat
+                        ? 'Memuat data...'
+                        : adaFilter
+                          ? 'Tidak ada riwayat yang sesuai filter.'
+                          : 'Belum ada riwayat siaran.'}
                     </p>
                     {!memuat && (
                       <p className="mt-1 text-caption text-muted">
-                        Riwayat muncul setelah ada siaran yang diputar dari menu Playback.
+                        {adaFilter
+                          ? 'Ubah atau reset filter untuk melihat data lain.'
+                          : 'Riwayat muncul setelah ada siaran yang diputar dari menu Playback.'}
                       </p>
                     )}
                   </td>

@@ -1,4 +1,4 @@
-import { request } from './api'
+import { request, unduhBerkas } from './api'
 
 function petakanSesi(s) {
   return {
@@ -14,23 +14,21 @@ function petakanSesi(s) {
   }
 }
 
-// Daftar siaran dengan filter dan paginasi dari server
-export async function getRiwayat({
-  halaman = 1,
-  batas = 10,
-  cari = '',
-  tanggal = '',
-  status = 'semua',
-  idTv = 'semua',
-} = {}) {
-  const query = new URLSearchParams({ halaman, batas })
+function buatQuery({ cari = '', dari = '', sampai = '', status = 'semua', idTv = 'semua' } = {}, tambahan = {}) {
+  const query = new URLSearchParams(tambahan)
 
   if (cari) query.set('cari', cari)
-  if (tanggal) query.set('tanggal', tanggal)
+  if (dari) query.set('dari', dari)
+  if (sampai) query.set('sampai', sampai)
   if (status !== 'semua') query.set('status', status)
   if (idTv !== 'semua') query.set('id_tv', idTv)
 
-  const hasil = await request(`/riwayat/sesi?${query}`)
+  return query.toString()
+}
+
+// Daftar siaran dengan filter dan paginasi dari server
+export async function getRiwayat({ halaman = 1, batas = 10, ...filter } = {}) {
+  const hasil = await request(`/riwayat/sesi?${buatQuery(filter, { halaman, batas })}`)
 
   return {
     data: hasil.data.map(petakanSesi),
@@ -49,10 +47,16 @@ export async function getDetailRiwayat(id) {
 
   return {
     ...petakanSesi(data),
+    gangguan: {
+      jumlah: data.gangguan.jumlah,
+      lama: data.gangguan.lama_detik,
+    },
     tv: data.tv.map((t) => ({
       id: t.id_tv,
       nama: t.nama_tv,
-      terputus: t.jumlah_terputus,
+      terputus: t.terputus,
+      lamaTerputus: t.lama_terputus_detik,
+      masihTerputus: t.masih_terputus,
     })),
     kejadian: data.kejadian.map((k) => ({
       id: k.id_riwayat,
@@ -60,6 +64,13 @@ export async function getDetailRiwayat(id) {
       waktu: k.waktu,
       namaTv: k.nama_tv,
       konten: k.konten_tayang,
+      lama: k.lama_detik,
+      alasan: k.alasan,
     })),
   }
+}
+
+// Mengunduh rekap Excel dengan filter yang sedang dipakai
+export async function unduhRekap(filter) {
+  await unduhBerkas(`/riwayat/sesi/ekspor?${buatQuery(filter)}`, 'riwayat-playback.xlsx')
 }

@@ -71,9 +71,9 @@ export async function ambilSesiAktifTv(idTv) {
   return rows[0] || null
 }
 
-// conn boleh pool atau koneksi transaksi
+// conn boleh pool atau koneksi transaksi. idTv null = kejadian milik seluruh siaran.
 export async function catatRiwayat(
-  { idPlayback, idTv, idAdmin = null, jenis, keterangan = null },
+  { idPlayback, idTv = null, idAdmin = null, jenis, keterangan = null },
   conn = pool
 ) {
   await conn.query(
@@ -93,10 +93,13 @@ export async function resetStatusTv() {
   }
 }
 
-// Pengaturan penjaga sesi (bisa diubah lewat .env, isi 0 untuk mematikan)
+// Pengaturan penjaga sesi dan riwayat (bisa diubah lewat .env, isi 0 untuk mematikan)
 const MENIT_TERPUTUS = Number(process.env.SIARAN_TERPUTUS_MENIT ?? 10)
 const JAM_MAKSIMAL = Number(process.env.SIARAN_BATAS_JAM ?? 24)
+const HARI_SIMPAN = Number(process.env.RIWAYAT_SIMPAN_HARI ?? 90)
+export const MIN_DETIK_SIARAN = Number(process.env.RIWAYAT_MIN_DETIK ?? 10)
 const WAKTU_NYALA = Date.now()
+let terakhirBersih = 0
 
 // Menghentikan sesi oleh sistem (bukan admin), lalu mencatatnya di riwayat
 export async function hentikanOtomatis(idPlayback, alasan) {
@@ -118,12 +121,7 @@ export async function hentikanOtomatis(idPlayback, alasan) {
       return false
     }
 
-    for (const tv of daftarTv) {
-      await catatRiwayat(
-        { idPlayback, idTv: tv.id_tv, jenis: 'stop', keterangan: alasan },
-        conn
-      )
-    }
+    await catatRiwayat({ idPlayback, jenis: 'stop', keterangan: alasan }, conn)
 
     await conn.commit()
   } catch (err) {
@@ -186,8 +184,32 @@ export async function periksaSesi() {
   }
 }
 
+// Menghapus siaran selesai yang melewati masa simpan (tv_tujuan dan riwayat ikut terhapus)
+export async function bersihkanRiwayatLama() {
+  if (HARI_SIMPAN <= 0) return 0
+
+  const batas = new Date(Date.now() - HARI_SIMPAN * 86400000)
+  const [hasil] = await pool.query(
+    "DELETE FROM playback WHERE status_playback = 'berhenti' AND COALESCE(waktu_selesai, waktu_mulai, created_at) < ?",
+    [batas]
+  )
+
+  if (hasil.affectedRows > 0) {
+    console.log(`Riwayat lama dihapus: ${hasil.affectedRows} siaran.`)
+  }
+  return hasil.affectedRows
+}
+
 export function mulaiPenjagaSesi() {
   setInterval(() => {
     periksaSesi().catch((err) => console.error('Gagal memeriksa sesi:', err.message))
+
+    // Pembersihan riwayat berjalan sehari sekali
+    if (Date.now() - terakhirBersih > 24 * 3600000) {
+      terakhirBersih = Date.now()
+      bersihkanRiwayatLama().catch((err) =>
+        console.error('Gagal membersihkan riwayat:', err.message)
+      )
+    }
   }, 60000)
 }
