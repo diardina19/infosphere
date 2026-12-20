@@ -173,7 +173,7 @@ export default function Playback() {
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_1fr]">
-        <div className="self-start overflow-hidden rounded-xl border border-line bg-white shadow-card">
+               <div className="self-start overflow-hidden rounded-xl border border-line bg-white shadow-card">
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
             <div>
               <p className="text-card font-semibold text-ink">Perangkat</p>
@@ -183,17 +183,24 @@ export default function Playback() {
             </div>
             <button
               onClick={() => setTvIds(tvOnline.map((t) => t.id))}
-              className="cursor-pointer text-caption font-semibold text-primary hover:underline"
+              disabled={tvOnline.length === 0}
+              className="cursor-pointer text-caption font-semibold text-primary hover:underline disabled:cursor-not-allowed disabled:opacity-40 disabled:no-underline"
             >
               Pilih semua online
             </button>
           </div>
 
+          {tvs.length === 0 && (
+            <p className="px-4 py-8 text-center text-body text-muted">
+              Belum ada perangkat. Tambahkan lewat menu TV / Perangkat.
+            </p>
+          )}
+
           {tvs.map((t) => (
             <label
               key={t.id}
               className={`flex items-center gap-3 border-b border-line px-4 py-3 last:border-b-0 ${
-                t.online ? 'cursor-pointer hover:bg-surface' : 'opacity-60'
+                t.online ? 'cursor-pointer hover:bg-surface' : 'cursor-not-allowed'
               } ${tvIds.includes(t.id) ? 'bg-tint' : ''}`}
             >
               <input
@@ -202,19 +209,31 @@ export default function Playback() {
                 onChange={() => toggleTv(t.id)}
                 disabled={!t.online}
               />
-              <div className="flex-1">
-                <p className="text-body font-medium text-ink">{t.nama}</p>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-body font-medium text-ink">{t.nama}</p>
                 <p className="font-mono text-caption text-muted">{t.ip}</p>
               </div>
               {aktif && aktif.tvIds.includes(t.id) && (
-                <span className="text-caption text-success">Tayang</span>
+                <span className="text-caption font-medium text-success">Tayang</span>
               )}
               <span
-                className={`h-2 w-2 rounded-full ${t.online ? 'bg-success' : 'bg-danger'}`}
-                title={t.online ? 'Online' : 'Offline'}
-              />
+                className={`inline-flex items-center gap-1.5 text-caption font-medium ${
+                  t.online ? 'text-success' : 'text-muted'
+                }`}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${t.online ? 'bg-success' : 'bg-danger'}`}
+                />
+                {t.online ? 'Online' : 'Offline'}
+              </span>
             </label>
           ))}
+
+          {tvs.length > 0 && tvOnline.length === 0 && (
+            <p className="border-t border-line px-4 py-3 text-caption text-muted">
+              TV online setelah halaman player-nya dibuka.
+            </p>
+          )}
         </div>
 
         <div className="space-y-6">
@@ -243,7 +262,7 @@ export default function Playback() {
               )}
             </div>
 
-            <div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-lg bg-dark">
+            <div className="relative flex aspect-video max-h-[380px] w-full items-center justify-center overflow-hidden rounded-lg bg-dark">
               {aktif && kini && kini.url ? (
                 <video
                   key={kini.id}
@@ -262,11 +281,6 @@ export default function Playback() {
               {kini && aktif && (
                 <p className="absolute bottom-3 left-4 text-body font-semibold text-white drop-shadow">
                   {kini.judul}
-                </p>
-              )}
-              {!aktif && (
-                <p className="absolute bottom-3 left-4 text-body text-white/70">
-                  Pilih playlist dan perangkat, lalu klik Putar.
                 </p>
               )}
             </div>
