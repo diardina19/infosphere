@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { User, Mail, Lock, Eye, EyeOff, Plus, RefreshCw } from "lucide-react";
+import { Eye, EyeOff, RefreshCw } from "lucide-react";
 import Modal from "../Modal";
 
 function generatePassword(length = 10) {
@@ -9,6 +9,17 @@ function generatePassword(length = 10) {
     result += chars.charAt(Math.floor(Math.random() * chars.length));
   }
   return result;
+}
+
+const PASSWORD_MINIMAL = 8;
+
+function kelasInput(adaError) {
+  return (
+    "w-full h-10 px-3 rounded-lg border bg-white text-ink text-body placeholder:text-muted focus:outline-none focus:ring-2 transition " +
+    (adaError
+      ? "border-danger focus:border-danger focus:ring-danger/20"
+      : "border-line focus:border-primary focus:ring-primary/10")
+  );
 }
 
 export default function TambahAdminModal({ onClose, onAdd }) {
@@ -37,8 +48,8 @@ export default function TambahAdminModal({ onClose, onAdd }) {
 
     if (!password) {
       newErrors.password = "Password awal wajib diisi.";
-    } else if (password.length < 6) {
-      newErrors.password = "Password minimal 6 karakter.";
+    } else if (password.length < PASSWORD_MINIMAL) {
+      newErrors.password = `Password minimal ${PASSWORD_MINIMAL} karakter.`;
     }
 
     setErrors(newErrors);
@@ -63,8 +74,7 @@ export default function TambahAdminModal({ onClose, onAdd }) {
   };
 
   const handleAutoGenerate = () => {
-    const generated = generatePassword(10);
-    setPassword(generated);
+    setPassword(generatePassword(10));
     setShowPassword(true);
     setErrors((prev) => {
       const next = { ...prev };
@@ -75,103 +85,71 @@ export default function TambahAdminModal({ onClose, onAdd }) {
 
   return (
     <Modal title="Tambah Admin Baru" onClose={onClose}>
-      <p className="text-body text-muted -mt-2 mb-4">
-        Tambahkan pengguna baru untuk mengelola sistem InfoSphere.
-      </p>
-
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Nama Lengkap */}
         <div>
-          <label className="block text-body font-medium text-ink mb-1.5">
-            Nama Lengkap <span className="text-danger">*</span>
+          <label htmlFor="admin-nama" className="block text-body font-medium text-ink mb-1.5">
+            Nama lengkap
           </label>
-          <div className="relative">
-            <User
-              size={18}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none"
-            />
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
-              }}
-              placeholder="Contoh: Maya Lestari"
-              className={
-                "w-full h-11 pl-11 pr-4 rounded-lg border bg-white text-ink text-body placeholder:text-muted/60 focus:outline-none focus:ring-2 transition " +
-                (errors.name
-                  ? "border-danger focus:border-danger focus:ring-danger/20"
-                  : "border-line focus:border-primary focus:ring-primary/20")
-              }
-            />
-          </div>
-          {errors.name && (
-            <p className="mt-1 text-caption text-danger">{errors.name}</p>
-          )}
+          <input
+            id="admin-nama"
+            type="text"
+            autoComplete="off"
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              if (errors.name) setErrors((prev) => ({ ...prev, name: undefined }));
+            }}
+            placeholder="Contoh: Maya Lestari"
+            className={kelasInput(errors.name)}
+          />
+          {errors.name && <p className="mt-1 text-caption text-danger">{errors.name}</p>}
         </div>
 
         {/* Email */}
         <div>
-          <label className="block text-body font-medium text-ink mb-1.5">
-            Alamat Email <span className="text-danger">*</span>
+          <label htmlFor="admin-email" className="block text-body font-medium text-ink mb-1.5">
+            Alamat email
           </label>
-          <div className="relative">
-            <Mail
-              size={18}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none"
-            />
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
-              }}
-              placeholder="nama@streamingtv.id"
-              className={
-                "w-full h-11 pl-11 pr-4 rounded-lg border bg-white text-ink text-body placeholder:text-muted/60 focus:outline-none focus:ring-2 transition " +
-                (errors.email
-                  ? "border-danger focus:border-danger focus:ring-danger/20"
-                  : "border-line focus:border-primary focus:ring-primary/20")
-              }
-            />
-          </div>
-          {errors.email && (
-            <p className="mt-1 text-caption text-danger">{errors.email}</p>
-          )}
+          <input
+            id="admin-email"
+            type="email"
+            autoComplete="off"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
+            }}
+            placeholder="nama@perusahaan.com"
+            className={kelasInput(errors.email)}
+          />
+          {errors.email && <p className="mt-1 text-caption text-danger">{errors.email}</p>}
         </div>
 
         {/* Password Awal */}
         <div>
-          <label className="block text-body font-medium text-ink mb-1.5">
-            Password Awal <span className="text-danger">*</span>
+          <label htmlFor="admin-password" className="block text-body font-medium text-ink mb-1.5">
+            Password awal
           </label>
           <div className="relative">
-            <Lock
-              size={18}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none"
-            />
             <input
+              id="admin-password"
               type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
                 if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
               }}
-              placeholder="Minimal 8 karakter"
-              className={
-                "w-full h-11 pl-11 pr-20 rounded-lg border bg-white text-ink text-body placeholder:text-muted/60 focus:outline-none focus:ring-2 transition " +
-                (errors.password
-                  ? "border-danger focus:border-danger focus:ring-danger/20"
-                  : "border-line focus:border-primary focus:ring-primary/20")
-              }
+              placeholder={`Minimal ${PASSWORD_MINIMAL} karakter`}
+              className={kelasInput(errors.password) + " pr-20"}
             />
             <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
               <button
                 type="button"
                 onClick={handleAutoGenerate}
                 title="Buat otomatis"
+                aria-label="Buat password otomatis"
                 className="p-1.5 text-muted hover:text-primary hover:bg-surface rounded-md cursor-pointer transition"
               >
                 <RefreshCw size={14} />
@@ -179,47 +157,41 @@ export default function TambahAdminModal({ onClose, onAdd }) {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
                 className="p-1.5 text-muted hover:text-ink cursor-pointer transition"
               >
                 {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
               </button>
             </div>
           </div>
-          {errors.password && (
+          {errors.password ? (
             <p className="mt-1 text-caption text-danger">{errors.password}</p>
+          ) : (
+            <p className="mt-1.5 text-caption text-muted">
+              Dikirim ke email admin baru lewat undangan. Sarankan ia menggantinya setelah login pertama.
+            </p>
           )}
-          <p className="mt-1.5 text-caption text-muted leading-relaxed">
-            Berikan password ini ke admin baru, ia wajib menggantinya saat login pertama.
-          </p>
         </div>
 
-        {/* Pesan error dari service (contoh: email sudah dipakai) */}
-        {errors.form && (
-          <p className="text-caption text-danger">{errors.form}</p>
-        )}
+        {/* Pesan error dari server (contoh: email sudah dipakai) */}
+        {errors.form && <p className="text-caption text-danger">{errors.form}</p>}
 
-        {/* Action Buttons */}
-        <div className="pt-4 flex items-center justify-end gap-3 border-t border-line">
+        {/* Tombol aksi */}
+        <div className="pt-1 flex items-center justify-end gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="h-10 px-4 rounded-lg border border-line bg-white text-ink text-body font-medium hover:bg-surface transition cursor-pointer"
+            disabled={isSubmitting}
+            className="h-10 px-4 rounded-lg border border-line bg-white text-ink text-body font-medium hover:bg-surface transition cursor-pointer disabled:opacity-40"
           >
             Batal
           </button>
           <button
             type="submit"
             disabled={isSubmitting}
-            className="h-10 px-5 rounded-lg bg-primary hover:bg-dark text-white text-body font-semibold inline-flex items-center gap-2 transition disabled:opacity-60 cursor-pointer shadow-sm"
+            className="h-10 px-5 rounded-lg bg-primary hover:bg-dark text-white text-body font-semibold transition disabled:opacity-60 cursor-pointer"
           >
-            {isSubmitting ? (
-              <span>Menambahkan...</span>
-            ) : (
-              <>
-                <Plus size={16} />
-                <span>Tambah Admin</span>
-              </>
-            )}
+            {isSubmitting ? "Menambahkan..." : "Tambah Admin"}
           </button>
         </div>
       </form>

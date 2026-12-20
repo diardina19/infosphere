@@ -36,8 +36,8 @@ router.post('/admin', verifyToken, async (req, res) => {
       return res.status(400).json({ pesan: 'Format email tidak valid.' })
     }
 
-    if (typeof password !== 'string' || password.length < 6) {
-      return res.status(400).json({ pesan: 'Password minimal 6 karakter.' })
+        if (typeof password !== 'string' || password.length < 8) {
+      return res.status(400).json({ pesan: 'Password minimal 8 karakter.' })
     }
 
     const hash = await bcrypt.hash(password, 10)
@@ -109,8 +109,8 @@ router.put('/admin/profil', verifyToken, async (req, res) => {
 
     let passwordHash = null
     if (password_baru) {
-      if (typeof password_baru !== 'string' || password_baru.length < 6) {
-        return res.status(400).json({ pesan: 'Password baru minimal 6 karakter.' })
+      if (typeof password_baru !== 'string' || password_baru.length < 8) {
+        return res.status(400).json({ pesan: 'Password baru minimal 8 karakter.' })
       }
       if (!password_lama) {
         return res.status(400).json({ pesan: 'Password lama wajib diisi untuk mengganti password.' })
