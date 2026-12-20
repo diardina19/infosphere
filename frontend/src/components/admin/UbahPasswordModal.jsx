@@ -21,8 +21,8 @@ export default function UbahPasswordModal({ onClose, onSave }) {
 
     if (!passwordBaru) {
       newErrors.passwordBaru = "Password baru wajib diisi.";
-    } else if (passwordBaru.length < 6) {
-      newErrors.passwordBaru = "Password baru minimal 6 karakter.";
+    } else if (passwordBaru.length < 8) {
+      newErrors.passwordBaru = "Password baru minimal 8 karakter.";
     } else if (passwordBaru === passwordLama) {
       newErrors.passwordBaru = "Password baru tidak boleh sama dengan password lama.";
     }
