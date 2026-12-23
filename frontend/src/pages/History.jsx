@@ -18,6 +18,17 @@ const PINTASAN = [
   { kunci: '30-hari', label: '30 hari', hari: 30 },
 ]
 
+function rentangHari(hari) {
+  const akhir = new Date()
+  const mulai = new Date()
+  mulai.setDate(mulai.getDate() - (hari - 1))
+
+  return {
+    dari: mulai.toLocaleDateString('en-CA'),
+    sampai: akhir.toLocaleDateString('en-CA'),
+  }
+}
+
 function Kolom({ label, children, className = '' }) {
   return (
     <div className={className}>
@@ -137,16 +148,13 @@ export default function History() {
       setDari('')
       setSampai('')
       setPintasan('')
-    } else {
-      const akhir = new Date()
-      const mulai = new Date()
-      mulai.setDate(mulai.getDate() - (item.hari - 1))
+        } else {
+      const rentang = rentangHari(item.hari)
 
-      setDari(mulai.toLocaleDateString('en-CA'))
-      setSampai(akhir.toLocaleDateString('en-CA'))
+      setDari(rentang.dari)
+      setSampai(rentang.sampai)
       setPintasan(item.kunci)
     }
-    setHalaman(1)
   }
 
   function resetFilter() {
