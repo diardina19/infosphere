@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  Monitor, Wifi, WifiOff, Search, Plus, Pencil, Trash2, ChevronLeft, ChevronRight,
+  Monitor, Wifi, WifiOff, Search, Plus, Pencil, Trash2, ChevronLeft, ChevronRight, Copy, Download,
 } from 'lucide-react'
 import StatCard from '../components/StatCard'
 import TvStatusBadge from '../components/TvStatusBadge'
@@ -12,6 +12,30 @@ import { getPlayback } from '../services/playbackService'
 import { formatIdTv } from '../utils/format'
 
 const PER_HALAMAN = 8
+
+function salinTeks(teks) {
+  if (navigator.clipboard && window.isSecureContext) {
+    return navigator.clipboard.writeText(teks)
+  }
+
+  return new Promise((resolve, reject) => {
+    const area = document.createElement('textarea')
+    area.value = teks
+    area.style.position = 'fixed'
+    area.style.opacity = '0'
+    document.body.appendChild(area)
+    area.select()
+
+    const berhasil = document.execCommand('copy')
+    document.body.removeChild(area)
+
+    if (berhasil) resolve()
+    else reject(new Error('Gagal menyalin.'))
+  })
+}
+
+const kodeTv = (tv) => tv.kode ?? formatIdTv(tv.id)
+const alamatPlayer = (tv) => `${window.location.origin}/player?kode=${kodeTv(tv)}`
 
 export default function Perangkat() {
   const tampilkanNotifikasi = useNotifikasi()
@@ -39,7 +63,7 @@ export default function Perangkat() {
 
   const kata = cari.toLowerCase()
   const hasil = daftar.filter((t) => {
-    const cocokKata = `${formatIdTv(t.id)} ${t.nama} ${t.ip}`.toLowerCase().includes(kata)
+    const cocokKata = `${kodeTv(t)} ${t.nama} ${t.ip}`.toLowerCase().includes(kata)
     const cocokStatus =
       filter === 'semua' ||
       (filter === 'online' && t.online) ||
@@ -64,6 +88,42 @@ export default function Perangkat() {
   function bukaUbah(tv) {
     setDipilih(tv)
     setFormBuka(true)
+  }
+
+  async function handleSalinAlamat(tv) {
+    const alamat = alamatPlayer(tv)
+
+    try {
+      await salinTeks(alamat)
+    } catch {
+      window.prompt('Salin alamat player ini:', alamat)
+      return
+    }
+
+    const lokal = ['localhost', '127.0.0.1'].includes(window.location.hostname)
+    if (lokal) {
+      tampilkanNotifikasi(
+        'Alamat memakai localhost sehingga tidak bisa dipakai di TV. Buka aplikasi lewat IP server, lalu salin lagi.',
+        'info',
+        'Alamat disalin'
+      )
+    } else {
+      tampilkanNotifikasi(alamat, 'success', `Alamat player ${tv.nama} disalin`)
+    }
+  }
+
+  function handleUnduhPintasan(tv) {
+    const isi = [
+      '@echo off',
+      `start "" "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --kiosk --autoplay-policy=no-user-gesture-required --noerrdialogs --disable-infobars "${alamatPlayer(tv)}"`,
+    ].join('\r\n')
+
+    const url = URL.createObjectURL(new Blob([isi], { type: 'text/plain' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `Mulai-Player-${kodeTv(tv)}.bat`
+    a.click()
+    URL.revokeObjectURL(url)
   }
 
   // kalau service melempar error (nama/IP kembar), modal yang menampilkannya
@@ -159,13 +219,13 @@ export default function Perangkat() {
                 <th className="px-5 py-3 font-semibold">Nama</th>
                 <th className="px-5 py-3 font-semibold">Alamat IP</th>
                 <th className="px-5 py-3 font-semibold">Status</th>
-                <th className="px-5 py-3 text-right font-semibold">Aksi</th>
+                <th className="w-44 px-6 py-3 text-center font-semibold">Aksi</th>
               </tr>
             </thead>
             <tbody>
               {tampil.map((t) => (
                 <tr key={t.id} className="border-b border-line last:border-b-0 hover:bg-surface/60">
-                  <td className="px-6 py-4 font-mono text-body text-muted">{formatIdTv(t.id)}</td>
+                  <td className="px-6 py-4 font-mono text-body text-muted">{kodeTv(t)}</td>
                   <td className="px-5 py-4">
                     <div className="flex items-center gap-3">
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-tint text-primary">
@@ -181,8 +241,27 @@ export default function Perangkat() {
                       <span className="ml-2 text-caption text-success">Tayang</span>
                     )}
                   </td>
-                  <td className="px-5 py-4">
-                    <div className="flex items-center justify-end gap-1">
+                                    <td className="px-6 py-4">
+                    <div className="flex items-center justify-center gap-1">
+                      <button
+                        onClick={() => handleSalinAlamat(t)}
+                        aria-label={`Salin alamat player ${t.nama}`}
+                        title="Salin alamat player"
+                        className="cursor-pointer rounded-md p-2 text-muted hover:bg-surface hover:text-primary"
+                      >
+                        <Copy size={16} />
+                      </button>
+                      <button
+                        onClick={() => handleUnduhPintasan(t)}
+                        aria-label={`Unduh pintasan ${t.nama}`}
+                        title="Unduh pintasan untuk komputer TV (Windows)"
+                        className="cursor-pointer rounded-md p-2 text-muted hover:bg-surface hover:text-primary"
+                      >
+                        <Download size={16} />
+                      </button>
+
+                      <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
+
                       <button
                         onClick={() => bukaUbah(t)}
                         aria-label={`Ubah nama ${t.nama}`}
@@ -265,7 +344,7 @@ export default function Perangkat() {
         <ConfirmModal judul="Hapus perangkat" onClose={() => setHapusTarget(null)} onConfirm={handleHapus}>
           <p>
             Perangkat <strong className="font-semibold text-ink">{hapusTarget.nama}</strong> (
-            {formatIdTv(hapusTarget.id)}) akan dihapus dan tidak bisa terhubung lagi sampai
+            {kodeTv(hapusTarget)}) akan dihapus dan tidak bisa terhubung lagi sampai
             didaftarkan ulang.
           </p>
         </ConfirmModal>
