@@ -60,12 +60,39 @@ export function formatWaktu(waktu) {
   });
 }
 
+export function formatTanggal(waktu) {
+  if (!waktu) return "-";
+
+  const tanggal = new Date(waktu);
+
+  if (Number.isNaN(tanggal.getTime())) {
+    return String(waktu);
+  }
+
+  return tanggal.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
 export function statusPlaylist(playlist) {
   if (playlist?.tayang) return "tayang";
-  return playlist?.itemIds?.length > 0 ? "siap" : "kosong";
+  const jumlah = playlist?.jumlahKonten ?? playlist?.itemIds?.length ?? 0;
+  return jumlah > 0 ? "siap" : "kosong";
 }
 
 // 1 -> "TV-001"
 export function formatIdTv(id) {
   return `TV-${String(id).padStart(3, "0")}`;
+}
+
+// 184549376 -> "176 MB"
+export function formatUkuran(byte) {
+  const mb = (Number(byte) || 0) / (1024 * 1024);
+
+  if (mb <= 0) return "0 MB";
+  if (mb >= 1024) return `${(mb / 1024).toFixed(1)} GB`;
+
+  return `${Math.max(1, Math.round(mb))} MB`;
 }

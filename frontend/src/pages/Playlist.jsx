@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Search, Plus, Pencil, Trash2, ListVideo, Radio, ListX, ChevronLeft, ChevronRight,
@@ -6,33 +6,39 @@ import {
 import StatCard from '../components/StatCard'
 import StatusBadge from '../components/StatusBadge'
 import PlaylistModal from '../components/PlaylistModal'
+import ConfirmModal from '../components/ConfirmModal'
+import { useNotifikasi } from '../hooks/useNotifikasi'
 import { getPlaylist, buatPlaylist, hapusPlaylist } from '../services/playlistService'
-import { getKonten } from '../services/kontenService'
-import { detikDariDurasi, formatDurasi, formatWaktu, statusPlaylist } from '../utils/format'
+import { formatDurasi, formatWaktu, statusPlaylist } from '../utils/format'
 
 const PER_HALAMAN = 6
 
 export default function Playlist() {
   const navigate = useNavigate()
+  const tampilkanNotifikasi = useNotifikasi()
   const [daftar, setDaftar] = useState([])
-  const [daftarKonten, setDaftarKonten] = useState([])
   const [cari, setCari] = useState('')
   const [filter, setFilter] = useState('semua')
   const [halaman, setHalaman] = useState(1)
   const [modalBuka, setModalBuka] = useState(false)
+  const [hapusTarget, setHapusTarget] = useState(null)
+  const [memuat, setMemuat] = useState(true)
+  const [pesanError, setPesanError] = useState('')
 
-  useEffect(() => {
-    getPlaylist().then(setDaftar)
-    getKonten().then(setDaftarKonten)
+  const muat = useCallback(async () => {
+    try {
+      setDaftar(await getPlaylist())
+      setPesanError('')
+    } catch (err) {
+      setPesanError(err.message)
+    } finally {
+      setMemuat(false)
+    }
   }, [])
 
-  const detikKonten = Object.fromEntries(
-    daftarKonten.map((k) => [k.id, detikDariDurasi(k.durasi)])
-  )
-
-  function totalDetik(playlist) {
-    return playlist.itemIds.reduce((jumlah, id) => jumlah + (detikKonten[id] || 0), 0)
-  }
+  useEffect(() => {
+    muat()
+  }, [muat])
 
   const hasil = daftar.filter(
     (p) =>
@@ -45,17 +51,25 @@ export default function Playlist() {
   const tampil = hasil.slice(awal, awal + PER_HALAMAN)
 
   const sedangTayang = daftar.find((p) => p.tayang)
-  const jumlahKosong = daftar.filter((p) => p.itemIds.length === 0).length
+  const jumlahKosong = daftar.filter((p) => p.jumlahKonten === 0).length
 
+  // Error dilempar agar tampil di dalam modal
   async function handleBuat(nama) {
     const baru = await buatPlaylist(nama)
+    tampilkanNotifikasi('Playlist berhasil ditambahkan')
     navigate(`/playlist/${baru.id}`)
   }
 
-  async function handleHapus(playlist) {
-    if (!window.confirm(`Hapus playlist "${playlist.nama}"? Konten di dalamnya tidak ikut terhapus.`)) return
-    await hapusPlaylist(playlist.id)
-    setDaftar((lama) => lama.filter((p) => p.id !== playlist.id))
+  async function handleHapus() {
+    if (!hapusTarget) return
+    try {
+      await hapusPlaylist(hapusTarget.id)
+      setHapusTarget(null)
+      await muat()
+      tampilkanNotifikasi('Playlist berhasil dihapus')
+    } catch (err) {
+      tampilkanNotifikasi(err.message || 'Gagal menghapus playlist.', 'error')
+    }
   }
 
   return (
@@ -70,6 +84,12 @@ export default function Playlist() {
         />
         <StatCard label="Playlist kosong" value={jumlahKosong} icon={ListX} />
       </div>
+
+      {pesanError && (
+        <p className="rounded-md border border-[#C94C4C]/30 bg-[#C94C4C]/10 px-4 py-2 text-sm text-[#C94C4C]">
+          {pesanError}
+        </p>
+      )}
 
       <div className="flex gap-3">
         <div className="relative flex-1">
@@ -133,8 +153,8 @@ export default function Playlist() {
                     </button>
                   </div>
                 </td>
-                <td className="px-4 py-3 text-[#66727E]">{p.itemIds.length} konten</td>
-                <td className="px-4 py-3 text-[#66727E]">{formatDurasi(totalDetik(p))}</td>
+                <td className="px-4 py-3 text-[#66727E]">{p.jumlahKonten} konten</td>
+                <td className="px-4 py-3 text-[#66727E]">{formatDurasi(p.totalDetik)}</td>
                 <td className="px-4 py-3 text-[#66727E]">{formatWaktu(p.diperbarui)}</td>
                 <td className="px-4 py-3">
                   <StatusBadge status={statusPlaylist(p)} />
@@ -150,7 +170,7 @@ export default function Playlist() {
                       <Pencil size={16} />
                     </button>
                     <button
-                      onClick={() => handleHapus(p)}
+                      onClick={() => setHapusTarget(p)}
                       disabled={p.tayang}
                       title={p.tayang ? 'Playlist yang sedang tayang tidak bisa dihapus' : 'Hapus'}
                       className="text-[#C94C4C] hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-40"
@@ -165,7 +185,7 @@ export default function Playlist() {
             {tampil.length === 0 && (
               <tr>
                 <td colSpan={6} className="px-4 py-8 text-center text-[#66727E]">
-                  Tidak ada playlist.
+                  {memuat ? 'Memuat data...' : 'Tidak ada playlist.'}
                 </td>
               </tr>
             )}
@@ -199,6 +219,18 @@ export default function Playlist() {
       </div>
 
       {modalBuka && <PlaylistModal onClose={() => setModalBuka(false)} onSubmit={handleBuat} />}
+      {hapusTarget && (
+        <ConfirmModal
+          judul="Hapus playlist?"
+          onClose={() => setHapusTarget(null)}
+          onConfirm={handleHapus}
+        >
+          <p>
+            Hapus playlist <strong className="font-semibold text-ink">{hapusTarget.nama}</strong>?
+            Konten di dalamnya tidak ikut terhapus.
+          </p>
+        </ConfirmModal>
+      )}
     </div>
   )
 }

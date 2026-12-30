@@ -1,18 +1,43 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react";
 import AuthBanner from "../components/AuthBanner";
+import { useNotifikasi } from "../hooks/useNotifikasi";
+import { loginAdmin, cekUndangan } from "../services/adminService";
+import AreaNotifikasi from "../components/AreaNotifikasi";
 
 function Login() {
   const navigate = useNavigate();
+  const tampilkanNotifikasi = useNotifikasi();
+  const [searchParams] = useSearchParams();
+  const inviteToken = searchParams.get("invite");
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [inviteInfo, setInviteInfo] = useState("");
+  const [inviteExpired, setInviteExpired] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  useEffect(() => {
+    if (!inviteToken) return;
+
+    cekUndangan(inviteToken)
+      .then((data) => {
+        setEmail(data.email || "");
+        setInviteInfo(`Undangan untuk ${data.nama_admin} aktif. Masukkan password dari email untuk masuk.`);
+        setInviteExpired(false);
+      })
+      .catch((err) => {
+        setError(err.message || "Link undangan sudah tidak berlaku.");
+        setInviteExpired(true);
+      });
+  }, [inviteToken]);
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (inviteExpired) return;
     setError("");
 
     if (!email.trim()) {
@@ -26,12 +51,19 @@ function Login() {
     }
 
     setIsLoading(true);
-
-    // Simulasi proses autentikasi (TODO: hubungkan dengan API backend di folder services/)
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      const admin = await loginAdmin({ email, password });
+      tampilkanNotifikasi(
+        `Selamat datang, ${admin.name}.`,
+        "success",
+        "Login berhasil!"
+      );
       navigate("/dashboard");
-    }, 500);
+    } catch (err) {
+      setError(err.message || "Gagal masuk ke sistem.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -43,16 +75,21 @@ function Login() {
       <div className="flex-1 flex flex-col justify-between p-6 sm:p-10 lg:p-12 xl:p-16">
         {/* Kartu form di tengah */}
         <div className="my-auto w-full max-w-md mx-auto">
+           <AreaNotifikasi />
           <div className="bg-white border border-line rounded-2xl shadow-xl p-8 sm:p-10">
             {/* Header Form */}
             <div className="mb-6">
-              <h2 className="text-section sm:text-title font-bold text-ink">
-                Selamat datang kembali
+              <h2 className="text-section sm:text-title text-center font-bold text-ink">
+                Selamat datang
               </h2>
-              <p className="mt-2 text-body text-muted leading-relaxed">
-                Silakan masukkan detail akun Anda untuk mengakses portal streaming.
-              </p>
             </div>
+
+            {/* Alert Undangan Aktif */}
+            {inviteInfo && !error && (
+              <div className="mb-5 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-body">
+                {inviteInfo}
+              </div>
+            )}
 
             {/* Alert Error */}
             {error && (
@@ -82,7 +119,7 @@ function Login() {
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="nama.anda@polibatam.ac.id"
+                    placeholder="nama.anda@sumitomo.com"
                     className="w-full h-11 pl-11 pr-4 rounded-lg border border-line bg-white text-ink text-body placeholder:text-muted/60 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition"
                   />
                 </div>
@@ -150,10 +187,10 @@ function Login() {
           </div>
         </div>
 
-        {/* Footer Layanan Kampus */}
+        {/* Footer layanan */}
         <div className="text-center pt-6">
           <p className="text-caption text-muted">
-            Pusat Layanan & Bantuan Jurusan Informatika Politeknik Negeri Batam
+            Portal pengelolaan layar digital PT Sumitomo
           </p>
         </div>
       </div>
